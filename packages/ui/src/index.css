@@ -2989,6 +2989,14 @@ html[data-tile-dragging] [data-sortable-tab-id] {
   pointer-events: none;
 }
 
+/* A browser pane's iframe swallows pointerup: the tab stays glued to the
+   cursor and only a drop on a tab strip lands. While any pane drag runs,
+   embedded content must not take pointer events. */
+html[data-tile-dragging] iframe,
+html[data-tile-dragging] webview {
+  pointer-events: none;
+}
+
 /* Electron can count a clipped tab's no-drag rectangle outside the scroller.
    While the tabs overflow, the viewport is one bounded no-drag region, and
    every gap inside the viewport drags the window again. The gap box is the
