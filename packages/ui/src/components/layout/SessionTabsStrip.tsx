@@ -75,6 +75,7 @@ const SessionTabItem: React.FC<{
   dragData?: Record<string, unknown>;
   fill?: boolean;
   dockDragEnabled?: boolean;
+  controlsAtEnd?: boolean;
   onSelect: (tab: SessionTab) => void;
   onPin: (id: string) => void;
   onClose: (id: string) => void;
@@ -83,7 +84,7 @@ const SessionTabItem: React.FC<{
   onMenuOpenChangeComplete?: (open: boolean) => void;
   menuReturnsFocus?: () => boolean;
   children?: React.ReactNode;
-}> = ({ tab, tabNumber, isActive, isPreview, suppressControls, dragData, fill = false, dockDragEnabled = true, onSelect, onPin, onClose, renderMenu, closeOtherTabs, onMenuOpenChangeComplete, menuReturnsFocus, children }) => {
+}> = ({ tab, tabNumber, isActive, isPreview, suppressControls, dragData, fill = false, dockDragEnabled = true, controlsAtEnd = false, onSelect, onPin, onClose, renderMenu, closeOtherTabs, onMenuOpenChangeComplete, menuReturnsFocus, children }) => {
   const { t } = useI18n();
   const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
   const tabPrefix = getEffectiveShortcutPrefix('switch_session_tab', shortcutOverrides);
@@ -127,6 +128,31 @@ const SessionTabItem: React.FC<{
     closeOtherTabs: () => closeOtherTabs(tab.id),
     components: contextSessionMenuSlots,
   };
+
+  const iconSlot = (
+    <span className={cn('relative inline-flex size-3.5 shrink-0 items-center justify-center', controlsAtEnd ? 'ms-1.5' : 'me-1.5')}>
+      <SessionProjectIcon
+        directory={resolveGlobalSessionDirectory(tab.session)}
+        className={cn(!suppressControls && 'group-hover/session-tab:opacity-0 group-has-[:focus-visible]/session-tab:opacity-0')}
+      />
+      {!suppressControls ? (
+        <Tooltip>
+        <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={t('header.sessionTabs.closeTab')}
+          onClick={(event) => { event.stopPropagation(); onClose(tab.id); }}
+          onPointerDown={(event) => event.stopPropagation()}
+          className="absolute inset-0 flex items-center justify-center rounded text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover/session-tab:opacity-100"
+        >
+          <Icon name="close" className="size-3.5" />
+        </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" sideOffset={6}><TooltipLabelWithShortcut label={t('header.sessionTabs.closeTab')} shortcut={isActive ? formatShortcutForDisplay(isDesktopShell() ? 'mod+w' : getEffectiveShortcutCombo('close_session_tab', shortcutOverrides), '') : undefined} /></TooltipContent>
+        </Tooltip>
+      ) : null}
+    </span>
+  );
 
   return (
     <div
@@ -193,28 +219,7 @@ const SessionTabItem: React.FC<{
                   )}
                 >
                   <div className="flex min-w-0 flex-1 items-center">
-                    <span className="relative me-1.5 inline-flex size-3.5 shrink-0 items-center justify-center">
-                      <SessionProjectIcon
-                        directory={resolveGlobalSessionDirectory(tab.session)}
-                        className={cn(!suppressControls && 'group-hover/session-tab:opacity-0 group-has-[:focus-visible]/session-tab:opacity-0')}
-                      />
-                      {!suppressControls ? (
-                        <Tooltip>
-                        <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          aria-label={t('header.sessionTabs.closeTab')}
-                          onClick={(event) => { event.stopPropagation(); onClose(tab.id); }}
-                          onPointerDown={(event) => event.stopPropagation()}
-                          className="absolute inset-0 flex items-center justify-center rounded text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover/session-tab:opacity-100"
-                        >
-                          <Icon name="close" className="size-3.5" />
-                        </button>
-                        </TooltipTrigger>
-                        <TooltipContent side="bottom" sideOffset={6}><TooltipLabelWithShortcut label={t('header.sessionTabs.closeTab')} shortcut={isActive ? formatShortcutForDisplay(isDesktopShell() ? 'mod+w' : getEffectiveShortcutCombo('close_session_tab', shortcutOverrides), '') : undefined} /></TooltipContent>
-                        </Tooltip>
-                      ) : null}
-                    </span>
+                    {controlsAtEnd ? null : iconSlot}
                     {isLead ? (
                       <Icon name="lead" className="me-1 size-3 shrink-0 text-muted-foreground" role="img" aria-hidden={false} aria-label={t('sessions.sidebar.session.leadMark')} />
                     ) : null}
@@ -244,6 +249,7 @@ const SessionTabItem: React.FC<{
                     ) : showDot ? (
                       <SessionActivityIndicator state={turnActivity ?? (isFailed ? 'failed' : 'unread')} className="ms-1.5 shrink-0" />
                     ) : null}
+                    {controlsAtEnd ? iconSlot : null}
                   </div>
                 </div>
               )}
@@ -274,6 +280,10 @@ export const SessionTabsStrip: React.FC<{
   showNewSessionButton?: boolean;
   /** A lone tab takes the whole strip instead of a fixed 176px chip. */
   singleTabStretch?: boolean;
+  /** Pane tabs keep the project icon and close button at the trailing edge. */
+  controlsAtEnd?: boolean;
+  /** Scoped strip: show the new-session draft chip (the focused pane only). */
+  showDraftTab?: boolean;
   children: React.ReactNode;
 }> = ({
   renderMenu,
@@ -287,6 +297,8 @@ export const SessionTabsStrip: React.FC<{
   groupIdOverride,
   showNewSessionButton = true,
   singleTabStretch = false,
+  controlsAtEnd = false,
+  showDraftTab,
   children,
 }) => {
   const { t, direction } = useI18n();
@@ -368,9 +380,9 @@ export const SessionTabsStrip: React.FC<{
     closeSessionTabAndActivateNeighbour(id);
   }, []);
 
-  const showDraftTab = !scoped && !currentSessionId && draftOpen;
+  const draftShown = scoped ? Boolean(showDraftTab) : (!currentSessionId && draftOpen);
   const draftFirstLine = useSessionDraftsStore((state) => {
-    if (!showDraftTab || !workDraftId) return '';
+    if (!draftShown || !workDraftId) return '';
     const text = state.drafts.find((draft) => draft.id === workDraftId)?.text ?? '';
     return text.split(/\r?\n/).find((line) => line.trim())?.trim() ?? '';
   });
@@ -382,7 +394,7 @@ export const SessionTabsStrip: React.FC<{
     openNewSessionDraft(directory ? { directoryOverride: directory } : undefined);
   }, []);
 
-  const hasClosableTab = !scoped && (tabs.some((tab) => tab.id === currentSessionId) || (showDraftTab && tabs.length > 0));
+  const hasClosableTab = !scoped && (tabs.some((tab) => tab.id === currentSessionId) || (draftShown && tabs.length > 0));
   React.useEffect(() => {
     if (!hasClosableTab) return;
     return registerCloseTabTarget(() => {
@@ -443,7 +455,7 @@ export const SessionTabsStrip: React.FC<{
     const observer = new ResizeObserver(updateEdges);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [updateEdges, tabIds, tabs.length, showDraftTab, activeSessionId]);
+  }, [updateEdges, tabIds, tabs.length, draftShown, activeSessionId]);
 
   React.useEffect(() => {
     const node = scrollRef.current;
@@ -494,6 +506,7 @@ export const SessionTabsStrip: React.FC<{
                   suppressControls={tab.id === activeSessionId && suppressActiveTabControls}
                   fill={fillSingle}
                   dockDragEnabled={!scoped}
+                  controlsAtEnd={controlsAtEnd && scoped}
                   dragData={scoped && groupIdOverride
                     ? { type: 'tab', groupId: groupIdOverride, tileId: tab.id, index }
                     : undefined}
@@ -524,7 +537,7 @@ export const SessionTabsStrip: React.FC<{
             </DndContext>
           );
         })()}
-        {showDraftTab ? (
+        {draftShown ? (
           <div
             role="tab"
             aria-selected

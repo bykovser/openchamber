@@ -4,6 +4,8 @@ import { useDroppable } from '@dnd-kit/core';
 import { ChatView } from '@/components/views/ChatView';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { closeSessionTabAndActivateNeighbour } from '@/lib/sessionTabs';
+import { registerCloseTabTarget } from '@/lib/closeTabTarget';
 import type { Session } from '@/lib/opencode/model';
 import type { TabGroupLeaf } from '@/lib/workspace/tiling/splitTree';
 import { SplitAnchors } from '@/lib/workspace/tiling/SplitAnchors';
@@ -55,8 +57,18 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
     [group.tileIds, sessionsById],
   );
 
+  const leafRef = React.useRef<HTMLDivElement | null>(null);
+  const closeActiveTab = React.useCallback(() => {
+    if (group.activeTileId) closeSessionTabAndActivateNeighbour(group.activeTileId);
+  }, [group.activeTileId]);
+  React.useEffect(() => {
+    if (!isFocused) return;
+    return registerCloseTabTarget(closeActiveTab, leafRef);
+  }, [closeActiveTab, isFocused]);
+
   return (
     <div
+      ref={leafRef}
       data-context-tile-wrapper={group.id}
       data-context-group={group.id}
       data-chat-pane={group.id}
@@ -68,7 +80,7 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
       <div
         data-pane-card=""
         data-focused={isFocused ? 'true' : undefined}
-        className="flex h-full min-h-0 flex-col overflow-hidden rounded-[10px] oc-panel-edge bg-background"
+        className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg oc-panel-edge bg-background"
       >
         <header ref={setStripDropRef} className="flex h-10 shrink-0 items-stretch border-b border-border">
           <SessionTabsStrip
@@ -79,6 +91,8 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
             groupIdOverride={group.id}
             renderMenu={renderMenu}
             singleTabStretch
+            controlsAtEnd
+            showDraftTab={showDraft}
           >
             {null}
           </SessionTabsStrip>

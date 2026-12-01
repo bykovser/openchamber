@@ -2,6 +2,7 @@ import React from 'react';
 import { useDroppable } from '@dnd-kit/core';
 
 import { SortableTabsStrip, type SortableTabsStripItem } from '@/components/ui/sortable-tabs-strip';
+import { Icon } from '@/components/icon/Icon';
 import type { ContextPanelTab } from '@/stores/ui/types';
 import type { ContextZone } from '@/lib/workspace/zones';
 import { isSoleTileSourceRegion } from '@/lib/workspace/tiling/tileGroupIds';
@@ -18,6 +19,8 @@ type ZoneLeafProps = {
   isFocused: boolean;
   inline: boolean;
   zoneActions?: React.ReactNode;
+  onClosePane?: () => void;
+  closePaneLabel?: string;
   onSelect: (tabID: string) => void;
   onClose: (tabID: string) => void;
   onReorder: (activeTabID: string, overTabID: string) => void;
@@ -41,6 +44,8 @@ export const ZoneLeaf: React.FC<ZoneLeafProps> = ({
   isFocused,
   inline,
   zoneActions,
+  onClosePane,
+  closePaneLabel,
   onSelect,
   onClose,
   onReorder,
@@ -81,8 +86,7 @@ export const ZoneLeaf: React.FC<ZoneLeafProps> = ({
     >
       <div
         data-pane-card=""
-        data-focused={isFocused ? 'true' : undefined}
-        className="flex h-full min-h-0 flex-col overflow-hidden rounded-[10px] oc-panel-edge bg-background"
+        className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg oc-panel-edge bg-background"
       >
         <header className="flex shrink-0 flex-col border-b border-border">
           <div ref={setStripDropRef} className="flex h-10 min-w-0 items-stretch">
@@ -102,6 +106,18 @@ export const ZoneLeaf: React.FC<ZoneLeafProps> = ({
               />
             </div>
             {zoneActions ? <div className="flex h-10 shrink-0 items-center gap-1 self-start px-1.5">{zoneActions}</div> : null}
+            {onClosePane ? (
+              <div className="flex h-10 shrink-0 items-center self-start px-1">
+                <button
+                  type="button"
+                  aria-label={closePaneLabel}
+                  onClick={onClosePane}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-interactive-hover hover:text-foreground"
+                >
+                  <Icon name="close" className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : null}
           </div>
           <div ref={registerHeaderSlot} className="flex min-w-0 items-stretch empty:hidden" />
         </header>

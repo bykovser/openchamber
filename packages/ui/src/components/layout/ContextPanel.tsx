@@ -1027,21 +1027,23 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
         );
       }) : null}
       <ContextZoneWindowButtons expandable={!isTreeOnly && !variant} expanded={isExpanded} onToggleExpanded={handleToggleExpanded} />
-      <Tooltip>
-      <TooltipTrigger asChild>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={handleCloseAction}
-        className="h-7 w-7 p-0"
-        aria-label={closeButtonLabel}
-      >
-        <Icon name="close" className="h-3.5 w-3.5" />
-      </Button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" sideOffset={6}>{closeButtonLabel}</TooltipContent>
-      </Tooltip>
+      {isTiled ? null : (
+        <Tooltip>
+        <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={handleCloseAction}
+          className="h-7 w-7 p-0"
+          aria-label={closeButtonLabel}
+        >
+          <Icon name="close" className="h-3.5 w-3.5" />
+        </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" sideOffset={6}>{closeButtonLabel}</TooltipContent>
+        </Tooltip>
+      )}
     </>
   );
 
@@ -1195,7 +1197,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
           ...(isVertical
             ? { height: variant === 'center' ? 'calc(100% - 0.5rem)' : cardSize, width: `calc(100% - ${(leftZoneShown ? 0 : 0.5) + (rightSlotFilled ? 0 : 0.375)}rem)` }
             : { width: cardSize }),
-          ...(zone === 'right' ? { marginInlineStart: `calc(0.5rem + ${panelOffset})` } : null),
+          ...(zone === 'right' ? { marginInlineStart: `calc(0.25rem + ${panelOffset})` } : null),
           transitionDuration: isResizing ? '0ms' : `${layoutAnimationMs}ms`,
           transitionTimingFunction: LAYOUT_ANIMATION_EASING,
         }}
@@ -1226,6 +1228,10 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
                   isFocused={focused}
                   inline={isInlineTab(leafActiveTab)}
                   zoneActions={focused ? zoneActions : undefined}
+                  onClosePane={() => {
+                    if (directoryKey) closeContextZonePane(directoryKey, zone, group.id);
+                  }}
+                  closePaneLabel={closeButtonLabel}
                   onSelect={(tabID) => {
                     if (directoryKey) setActiveContextPanelTab(directoryKey, tabID);
                   }}
