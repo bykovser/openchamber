@@ -315,6 +315,14 @@ const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     isAvailable: (ctx) => !ctx.isMobile && !ctx.isVSCode,
   },
   {
+    id: 'appearance.panel-tiling',
+    page: 'general',
+    titleKey: 'settings.openchamber.visual.field.panelTiling',
+    descriptionKey: 'settings.openchamber.visual.field.panelTilingInfo',
+    keywords: ['panel', 'zone', 'split', 'pane', 'divider', 'layout', 'drag'],
+    isAvailable: (ctx) => !ctx.isMobile && !ctx.isVSCode,
+  },
+  {
     id: 'appearance.terminal-quick-keys',
     page: 'general',
     titleKey: 'settings.openchamber.visual.field.terminalQuickKeys',

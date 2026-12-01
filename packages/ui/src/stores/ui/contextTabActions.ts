@@ -4,6 +4,7 @@ import { isVSCodeRuntime } from '@/lib/desktop';
 import { commentComparisonScope } from '@/lib/commentLocation';
 import { forgetBrowserTabOpenedWithAddress, noteBrowserTabOpenedWithAddress, requestBrowserTabLoad } from '@/lib/browser/devServerWait';
 import { CONTEXT_ZONES, getZoneView, resolveZoneActiveTab, resolveZoneActiveTabId, withZoneView, zoneOfMode } from '@/lib/workspace/zones';
+import { focusTileInLayout, resolveZoneLayout, reorderZoneLayout, withZoneLayout } from '@/lib/workspace/tiling/zoneLayouts';
 import type { ContextPanelTab, ContextPanelDirectoryState, UIStore, UIStoreSlice } from './types';
 import {
   normalizeDirectoryPath,
@@ -429,15 +430,19 @@ export const createContextTabActions: UIStoreSlice<
         ? state.contextZoneReturnStack
         : clearContextZoneReturnStack(state.contextZoneReturnStack, normalizedDirectory, zone);
 
+      const activated = withZoneView({
+        ...current,
+        touchedAt: Date.now(),
+        tabs: current.tabs.map((tab) => (tab.id === normalizedTabID
+          ? { ...tab, touchedAt: Date.now() }
+          : tab)),
+      }, zone, { isOpen: true, activeTabId: normalizedTabID });
+      const zoneLayout = resolveZoneLayout(activated, state.contextSurfaceZones, zone);
       const byDirectory = {
         ...state.contextPanelByDirectory,
-        [normalizedDirectory]: withZoneView({
-          ...current,
-          touchedAt: Date.now(),
-          tabs: current.tabs.map((tab) => (tab.id === normalizedTabID
-            ? { ...tab, touchedAt: Date.now() }
-            : tab)),
-        }, zone, { isOpen: true, activeTabId: normalizedTabID }),
+        [normalizedDirectory]: zoneLayout
+          ? withZoneLayout(activated, zone, focusTileInLayout(zoneLayout, normalizedTabID), { open: true })
+          : activated,
       };
 
       const clamped = clampContextPanelRoots(byDirectory, 20);
@@ -469,9 +474,16 @@ export const createContextTabActions: UIStoreSlice<
         return state;
       }
 
+      const activeTab = current.tabs.find((tab) => tab.id === normalizedActiveTabID);
+      const zone = activeTab ? zoneOfMode(state.contextSurfaceZones, activeTab.mode) : null;
+      const layout = zone
+        ? reorderZoneLayout(current, state.contextSurfaceZones, zone, normalizedActiveTabID, normalizedOverTabID)
+        : null;
+      const nextPanel = zone && layout ? withZoneLayout(next, zone, layout) : next;
+
       const byDirectory = {
         ...state.contextPanelByDirectory,
-        [normalizedDirectory]: next,
+        [normalizedDirectory]: nextPanel,
       };
 
       return { contextPanelByDirectory: clampContextPanelRoots(byDirectory, 20) };

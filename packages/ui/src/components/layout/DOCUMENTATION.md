@@ -118,12 +118,41 @@ drop indicator and dialog components. The tree cache is module-scoped in `treeCa
 so it survives the sidebar closing and reopening. A folder change remounts the tree
 (the content component is keyed by runtime and directory), so no state is reset on a root change.
 
+## Zone panes
+
+A zone can show one leaf or a binary tree of tiled tab groups. The tree lives in
+`contextPanelByDirectory[directory].layouts[zone]` (`lib/workspace/tiling`), one
+tree per zone; the zone view still owns open/expanded and the focused tab. A
+surface's tabs never move to another zone as part of a split: `canSplitTile`
+keeps Files, Terminal and Git single-view because each owns one live view per
+zone, so their tabs keep the whole zone instead of being peeled into an empty
+pane. Chat tiles one pinned `ChatView` per tab.
+
+- `ZoneTiled` renders the tree with `allotment`; `ZoneLeaf` owns one tab strip,
+  one body host and the edge anchors. `ContextPanel` falls back to the legacy
+  single-pane header/body for a one-group tree, and wraps that fallback in the
+  same tile drag provider so the first split works from the normal header.
+- `zoneHosts` keys body and toolbar hosts by `${zone}:${group}`; `MovablePane`
+  moves each keep-alive pane into the host of the group that owns its active
+  tab. `ContextSurfacePanes` resolves the group per tab and hides a pane when
+  another tab is active in that group.
+- `splitContextZoneTab`, `moveContextZoneTab` and `setContextZoneLayoutSizes`
+  mutate the tree; `syncZoneLayouts` prunes tabs that closed or moved and adds
+  new tabs to the focused group. `splitTree.ts` is pure and unit-tested.
+- The default stays one group per zone. `contextPanelTilingEnabled` (Settings →
+  General → Panels) turns the split targets and the mixed zone tab strip off
+  without deleting a saved layout.
+- A single tab in a leaf uses the fit layout, so the tab fills the strip; several
+  tabs stay compact and scroll.
+
 ## Invariants
 
 - Zone placement belongs to a whole surface. A rail icon, panel tab, header or
   nested terminal strip moves that surface once on drop. Targets are measured
   at drag start; only hover state changes before release. A gesture outside its
-  source consumes the source action even when it misses a target.
+  source consumes the source action even when it misses a target. Within a
+  zone, the surface's tabs may occupy different tiled groups; the zone itself
+  never changes.
 - A zone renders only its own tabs. During closing it keeps the last visible
   tab, because store reconciliation can already select another surface.
 - Zone frames register body and toolbar hosts and start layout animations

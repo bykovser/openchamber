@@ -56,6 +56,8 @@ type SortableTabsStripProps = {
   onSelect: (id: string) => void;
   onClose?: (id: string) => void;
   onReorder?: (activeId: string, overId: string) => void;
+  dndMode?: 'internal' | 'shared';
+  groupId?: string;
   onDoubleClickTab?: (id: string) => void;
   layoutMode?: 'scrollable' | 'fit';
   scrollWithWheel?: boolean;
@@ -94,7 +96,14 @@ const restrictToXAxis: Modifier = ({ transform }) => ({
   y: 0,
 });
 
-const SortableTabWrapper: React.FC<{ id: string; children: React.ReactNode; className?: string }> = ({ id, children, className }) => {
+type TabWrapperProps = {
+  id: string;
+  children: React.ReactNode;
+  className?: string;
+  data?: Record<string, unknown>;
+};
+
+const SortableTabWrapper: React.FC<TabWrapperProps> = ({ id, children, className, data }) => {
   const {
     attributes,
     listeners,
@@ -102,7 +111,7 @@ const SortableTabWrapper: React.FC<{ id: string; children: React.ReactNode; clas
     transform,
     transition,
     isDragging,
-  } = useSortable({ id });
+  } = useSortable({ id, data });
 
   return (
     <div
@@ -112,7 +121,7 @@ const SortableTabWrapper: React.FC<{ id: string; children: React.ReactNode; clas
         transform: DndCSS.Translate.toString(transform),
         transition,
       }}
-      className={cn('h-full rounded-md', className, isDragging && 'opacity-50')}
+      className={cn('h-full rounded-md touch-none select-none', className, isDragging && 'opacity-50')}
       {...attributes}
       {...listeners}
     >
@@ -121,7 +130,7 @@ const SortableTabWrapper: React.FC<{ id: string; children: React.ReactNode; clas
   );
 };
 
-const StaticTabWrapper: React.FC<{ id: string; children: React.ReactNode; className?: string }> = ({ id, children, className }) => (
+const StaticTabWrapper: React.FC<TabWrapperProps> = ({ id, children, className }) => (
   <div className={cn('h-full', className)} data-sortable-tab-id={id}>{children}</div>
 );
 
@@ -131,6 +140,8 @@ export const SortableTabsStrip: React.FC<SortableTabsStripProps> = ({
   onSelect,
   onClose,
   onReorder,
+  dndMode = 'internal',
+  groupId,
   onDoubleClickTab,
   layoutMode = 'scrollable',
   scrollWithWheel = false,
@@ -165,8 +176,10 @@ export const SortableTabsStrip: React.FC<SortableTabsStripProps> = ({
   const useIntrinsicPillSizing = isActivePillVariant && isScrollable;
   const showPillTrackBackground = usesActivePillIndicator;
   const shouldAnimateActivePill = animateActivePill ?? usesActivePillIndicator;
+  const isShared = dndMode === 'shared';
   const reorderEnabled = typeof onReorder === 'function';
-  const Wrapper = reorderEnabled ? SortableTabWrapper : StaticTabWrapper;
+  const useSortableWrappers = isShared || reorderEnabled;
+  const Wrapper = useSortableWrappers ? SortableTabWrapper : StaticTabWrapper;
   const tabRefs = React.useRef<Map<string, HTMLElement>>(new Map());
   const [pillRect, setPillRect] = React.useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [pillTransitionEnabled, setPillTransitionEnabled] = React.useState(false);
@@ -691,7 +704,12 @@ export const SortableTabsStrip: React.FC<SortableTabsStripProps> = ({
           );
 
           return (
-            <Wrapper key={item.id} id={item.id} className={wrapperClassName}>
+            <Wrapper
+              key={item.id}
+              id={item.id}
+              className={wrapperClassName}
+              data={isShared ? { type: 'tab', groupId, tileId: item.id, index } : undefined}
+            >
               {tabMenuItems ? (
                 <ContextMenu>
                   <ContextMenuTrigger
@@ -712,6 +730,14 @@ export const SortableTabsStrip: React.FC<SortableTabsStripProps> = ({
       </div>
     </div>
   );
+
+  if (isShared) {
+    return (
+      <SortableContext items={itemIDs} strategy={isRtl ? rectSortingStrategy : horizontalListSortingStrategy}>
+        {list}
+      </SortableContext>
+    );
+  }
 
   if (!reorderEnabled) {
     return list;

@@ -60,6 +60,7 @@ export const createPreferenceActions: UIStoreSlice<
   | 'setShowTerminalQuickKeysOnDesktop'
   | 'setSessionTabsEnabled'
   | 'setSessionTabsPerWorkspace'
+  | 'setContextPanelTilingEnabled'
   | 'setAlwaysShowScrollbars'
   | 'setMobileKeepScreenAwake'
   | 'setQuestionsInChat'
@@ -332,6 +333,10 @@ export const createPreferenceActions: UIStoreSlice<
 
   setSessionTabsPerWorkspace: (value) => {
     set({ sessionTabsPerWorkspace: value });
+  },
+
+  setContextPanelTilingEnabled: (value) => {
+    set({ contextPanelTilingEnabled: value });
   },
 
   setAlwaysShowScrollbars: (value) => {

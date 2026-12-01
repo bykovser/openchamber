@@ -43,7 +43,10 @@ import { EditorTreeColumn } from './EditorTreeColumn';
 import { SidebarFilesTree } from './SidebarFilesTree';
 import { startZoneDragGesture } from './zoneDrag';
 import { ZoneSurfaceDragContext } from './zoneSurfaceDragContext';
-import { useZoneHostsStore } from './zoneHosts';
+import { useZoneHostsStore, zoneHostKey } from './zoneHosts';
+import { mapTileIdsToGroupIds } from '@/lib/workspace/tiling/tileGroupIds';
+import { resolveZoneLayout } from '@/lib/workspace/tiling/zoneLayouts';
+import type { SplitNode } from '@/lib/workspace/tiling/splitTree';
 import { useRightSlotStore } from './rightSlot';
 import { useOpenUntilSettled, useOpenWhenSettled } from './useOpenUntilSettled';
 import { useClosingZoneTab } from './useClosingZoneTab';
@@ -71,14 +74,15 @@ const AGENT_TAB_IDLE_SWEEP_MS = 60_000;
 
 const ZonePane: React.FC<{
   zone: ContextZone;
+  hostKey?: string;
   isOpen: boolean;
   interactive: boolean;
   hidden: boolean;
   className?: string;
   children: React.ReactNode;
-}> = ({ zone, isOpen, interactive, hidden, className, children }) => {
+}> = ({ zone, hostKey, isOpen, interactive, hidden, className, children }) => {
   return (
-    <MovablePane zone={zone}>
+    <MovablePane zone={zone} hostKey={hostKey}>
       <div className={className}>
         <DockedPanelSurfaceContext.Provider value>
           <ZoneInteractiveContext.Provider value={interactive}>
@@ -114,6 +118,7 @@ export const ContextSurfacePanes: React.FC = () => {
   const fileTreeSide = useUIStore((state) => state.fileTreeSide);
   const setSelectedFilePath = useFilesViewTabsStore((state) => state.setSelectedPath);
   const headerSlots = useZoneHostsStore((state) => state.headerSlot);
+  const headerSlotsByKey = useZoneHostsStore((state) => state.headerSlotByKey);
 
   const tabs = React.useMemo(() => panelState?.tabs ?? [], [panelState?.tabs]);
 
@@ -149,6 +154,50 @@ export const ContextSurfacePanes: React.FC = () => {
     right: isZoneExposed(zones.right.isOpen, settledOpen.right, zones.right.activeTab?.mode),
     bottom: isZoneExposed(zones.bottom.isOpen, settledOpen.bottom, zones.bottom.activeTab?.mode),
   };
+
+  const zoneLayouts = React.useMemo(() => ({
+    left: resolveZoneLayout(panelState, placement, 'left'),
+    right: resolveZoneLayout(panelState, placement, 'right'),
+    bottom: resolveZoneLayout(panelState, placement, 'bottom'),
+  }), [panelState, placement]);
+  const leafByTab = React.useMemo(() => {
+    const result = new Map<string, string>();
+    for (const zone of ['left', 'right', 'bottom'] as const) {
+      const layout = zoneLayouts[zone];
+      if (!layout) continue;
+      for (const [tabID, groupID] of mapTileIdsToGroupIds(layout.root)) {
+        result.set(`${zone}:${tabID}`, groupID);
+      }
+    }
+    return result;
+  }, [zoneLayouts]);
+  const leafActiveByGroup = React.useMemo(() => {
+    const result = new Map<string, string>();
+    const visit = (zone: ContextZone, node: SplitNode): void => {
+      if (node.kind === 'group') {
+        result.set(`${zone}:${node.id}`, node.activeTileId);
+        return;
+      }
+      for (const child of node.children) visit(zone, child);
+    };
+    for (const zone of ['left', 'right', 'bottom'] as const) {
+      const layout = zoneLayouts[zone];
+      if (layout) visit(zone, layout.root);
+    }
+    return result;
+  }, [zoneLayouts]);
+  const leafFor = React.useCallback((zone: ContextZone, tabID: string): string => (
+    leafByTab.get(`${zone}:${tabID}`) ?? 'root'
+  ), [leafByTab]);
+  const hostKeyFor = React.useCallback((zone: ContextZone, tabID: string): string => (
+    zoneHostKey(zone, leafFor(zone, tabID))
+  ), [leafFor]);
+  const tabShown = React.useCallback((zone: ContextZone, tabID: string): boolean => {
+    const layout = zoneLayouts[zone];
+    if (!layout) return storedZones[zone].isOpen && storedZones[zone].activeTab?.id === tabID;
+    if (!storedZones[zone].isOpen) return false;
+    return leafActiveByGroup.get(`${zone}:${leafFor(zone, tabID)}`) === tabID;
+  }, [leafActiveByGroup, leafFor, storedZones, zoneLayouts]);
 
   const zoneFor = (mode: Parameters<typeof zoneOfMode>[1]) => {
     const zone = zoneOfMode(placement, mode);
@@ -208,7 +257,11 @@ export const ContextSurfacePanes: React.FC = () => {
     setShownBrowserTab(directoryKey, shownBrowserTabId);
   }, [directoryKey, shownBrowserTabId]);
 
-  const fileActiveTab = storedZones[fileZone.zone].activeTab;
+  const fileActiveTab = (fileZone.isOpen
+    ? tabs.find((tab) => tab.mode === 'file' && tabShown(fileZone.zone, tab.id))
+    : null)
+    ?? tabs.find((tab) => tab.mode === 'file')
+    ?? fileZone.activeTab;
   React.useEffect(() => {
     if (!contentDirectory || fileActiveTab?.mode !== 'file' || !fileActiveTab.targetPath) {
       return;
@@ -223,22 +276,24 @@ export const ContextSurfacePanes: React.FC = () => {
   );
   const hasFileTabs = React.useMemo(() => tabs.some((tab) => tab.mode === 'file'), [tabs]);
   const showsEditor = hasOpenEditorFile && (contextEditorVisible || !contextEditorTreeVisible);
-  const isFileTabActive = fileZone.activeTab?.mode === 'file';
+  const isFileTabActive = Boolean(fileActiveTab && tabShown(fileZone.zone, fileActiveTab.id));
 
   const handleCloseEditorFile = React.useCallback((filePath: string) => {
     if (directoryKey) closeContextFile(directoryKey, filePath);
   }, [closeContextFile, directoryKey]);
 
-  const chatActiveTab = chatZone.isOpen && chatZone.activeTab?.mode === 'chat' ? chatZone.activeTab : null;
-  const activeChatSessionID = chatActiveTab ? getSessionIDFromDedupeKey(chatActiveTab.dedupeKey) : null;
+  const chatTabs = React.useMemo(() => (
+    chatZone.isOpen ? tabs.filter((tab) => tab.mode === 'chat') : []
+  ), [chatZone.isOpen, tabs]);
+  const focusedChatTab = chatTabs.find((tab) => tabShown(chatZone.zone, tab.id))
+    ?? chatTabs.find((tab) => tab.id === chatZone.activeTab?.id)
+    ?? chatTabs[0]
+    ?? null;
+  const activeChatSessionID = focusedChatTab ? getSessionIDFromDedupeKey(focusedChatTab.dedupeKey) : null;
   const activeChatDirectory = React.useMemo(() => {
-    const own = chatActiveTab?.targetDirectory ? normalizeContextPanelDirectoryKey(chatActiveTab.targetDirectory) : '';
+    const own = focusedChatTab?.targetDirectory ? normalizeContextPanelDirectoryKey(focusedChatTab.targetDirectory) : '';
     return own || directoryKey || null;
-  }, [chatActiveTab?.targetDirectory, directoryKey]);
-  const activeChatPinnedSession = React.useMemo(
-    () => (activeChatSessionID ? { sessionId: activeChatSessionID, directory: activeChatDirectory } : null),
-    [activeChatSessionID, activeChatDirectory],
-  );
+  }, [focusedChatTab?.targetDirectory, directoryKey]);
 
   React.useEffect(() => {
     if (!activeChatDirectory || !activeChatSessionID || typeof window === 'undefined') {
@@ -373,13 +428,24 @@ export const ContextSurfacePanes: React.FC = () => {
     return () => unregister.forEach((release) => release());
   }, [sleepingBrowserTabs, wakeBrowserTab]);
 
-  const gitTab = React.useMemo(() => tabs.find((tab) => tab.mode === 'git') ?? null, [tabs]);
+  const gitTab = React.useMemo(() => (
+    tabs.find((tab) => tab.mode === 'git' && (tabShown(gitZone.zone, tab.id) || tab.id === gitZone.activeTab?.id))
+    ?? tabs.find((tab) => tab.mode === 'git')
+    ?? null
+  ), [gitZone.activeTab?.id, gitZone.zone, tabShown, tabs]);
   const diffTabs = React.useMemo(() => tabs.filter((tab) => tab.mode === 'diff'), [tabs]);
   const terminalTab = React.useMemo(
-    () => tabs.find((tab) => tab.mode === 'terminal') ?? null,
-    [tabs],
+    () => tabs.find((tab) => tab.mode === 'terminal' && (tabShown(terminalZone.zone, tab.id) || tab.id === terminalZone.activeTab?.id))
+      ?? tabs.find((tab) => tab.mode === 'terminal')
+      ?? null,
+    [tabShown, tabs, terminalZone.activeTab?.id, terminalZone.zone],
   );
-  const walkthroughTab = React.useMemo(() => tabs.find((tab) => tab.mode === 'walkthrough') ?? null, [tabs]);
+  const walkthroughTab = React.useMemo(
+    () => tabs.find((tab) => tab.mode === 'walkthrough' && (tabShown(walkthroughZone.zone, tab.id) || tab.id === walkthroughZone.activeTab?.id))
+      ?? tabs.find((tab) => tab.mode === 'walkthrough')
+      ?? null,
+    [tabShown, tabs, walkthroughZone.activeTab?.id, walkthroughZone.zone],
+  );
   const pluginTabs = React.useMemo(() => tabs.filter((tab) => isPluginContextPanelMode(tab.mode)), [tabs]);
   const pageTabs = React.useMemo(() => tabs.filter((tab) => tab.mode === 'pages' && tab.targetPath), [tabs]);
   const guests = useGuestsStore((state) => state.guests);
@@ -402,7 +468,9 @@ export const ContextSurfacePanes: React.FC = () => {
     return { finish: () => gesture.finish(directoryKey), cancel: gesture.cancel };
   }, [directoryKey, t, terminalZoneOfPlacement]);
 
-  const headerSlotFor = (zone: ContextZone, active: boolean): HTMLElement | null => (active ? headerSlots[zone] : null);
+  const headerSlotFor = (zone: ContextZone, tabID: string | null): HTMLElement | null => (
+    tabID ? headerSlotsByKey[zoneHostKey(zone, leafFor(zone, tabID))] ?? headerSlots[zone] : null
+  );
 
 
   const [seenPluginTabs, setSeenPluginTabs] = React.useState<ReadonlySet<string>>(() => new Set());
@@ -420,6 +488,7 @@ export const ContextSurfacePanes: React.FC = () => {
       {hasFileTabs ? (
         <ZonePane
           zone={fileZone.zone}
+          hostKey={fileActiveTab ? hostKeyFor(fileZone.zone, fileActiveTab.id) : undefined}
           interactive={interactive[fileZone.zone]}
           isOpen={fileZone.isOpen}
           hidden={contentHidden(fileZone.zone)}
@@ -447,26 +516,41 @@ export const ContextSurfacePanes: React.FC = () => {
           )}
         </ZonePane>
       ) : null}
-      {chatActiveTab && activeChatSessionID && activeChatPinnedSession ? (
-        <ZonePane key={chatActiveTab.id} zone={chatZone.zone} interactive={interactive[chatZone.zone]} isOpen={chatZone.isOpen} hidden={contentHidden(chatZone.zone)} className="absolute inset-0 bg-background">
-          <section
-            aria-label={t('contextPanel.iframe.sessionChatTitle', { sessionID: activeChatSessionID })}
-            className="h-full"
+      {chatTabs.map((tab) => {
+        const sessionID = getSessionIDFromDedupeKey(tab.dedupeKey);
+        if (!sessionID) return null;
+        const chatDirectory = tab.targetDirectory ? normalizeContextPanelDirectoryKey(tab.targetDirectory) : directoryKey || null;
+        const shown = tabShown(chatZone.zone, tab.id);
+        return (
+          <ZonePane
+            key={tab.id}
+            zone={chatZone.zone}
+            hostKey={hostKeyFor(chatZone.zone, tab.id)}
+            interactive={interactive[chatZone.zone]}
+            isOpen={chatZone.isOpen}
+            hidden={contentHidden(chatZone.zone)}
+            className={cn('absolute inset-0 bg-background', !shown && 'invisible pointer-events-none')}
           >
-            <ChatView
-              pinnedSession={activeChatPinnedSession}
-              readOnly={chatActiveTab.readOnly}
-            />
-          </section>
-        </ZonePane>
-      ) : null}
+            <section
+              aria-label={t('contextPanel.iframe.sessionChatTitle', { sessionID })}
+              className="h-full"
+            >
+              <ChatView
+                pinnedSession={{ sessionId: sessionID, directory: chatDirectory }}
+                readOnly={tab.readOnly}
+              />
+            </section>
+          </ZonePane>
+        );
+      })}
       {loadedBrowserTabs.map((tab) => {
-        const shown = tab.directory === directoryKey && browserZone.activeTab?.id === tab.id;
+        const shown = tab.directory === directoryKey && tabShown(browserZone.zone, tab.id);
         const siteDirectory = tab.directory === directoryKey ? draftSpaceDirectory ?? tab.directory : tab.directory;
         return (
           <ZonePane
             key={browserTabRenderKey(tab.directory, tab.id)}
             zone={browserZone.zone}
+            hostKey={hostKeyFor(browserZone.zone, tab.id)}
             interactive={interactive[browserZone.zone]}
             isOpen={browserZone.isOpen}
             hidden={contentHidden(browserZone.zone)}
@@ -496,15 +580,16 @@ export const ContextSurfacePanes: React.FC = () => {
         <ZonePane
           key={gitTab.id}
           zone={gitZone.zone}
+          hostKey={hostKeyFor(gitZone.zone, gitTab.id)}
           interactive={interactive[gitZone.zone]}
           isOpen={gitZone.isOpen}
           hidden={contentHidden(gitZone.zone)}
-          className={cn('absolute inset-0', gitZone.activeTab?.id !== gitTab.id && 'hidden')}
+          className={cn('absolute inset-0', !tabShown(gitZone.zone, gitTab.id) && 'hidden')}
         >
           <React.Suspense fallback={null}>
-            <ContextPanelHeaderSlotProvider value={headerSlotFor(gitZone.zone, gitZone.activeTab?.id === gitTab.id)}>
+            <ContextPanelHeaderSlotProvider value={headerSlotFor(gitZone.zone, tabShown(gitZone.zone, gitTab.id) ? gitTab.id : null)}>
               <GitView
-                isActive={gitZone.isOpen && gitZone.activeTab?.id === gitTab.id}
+                isActive={gitZone.isOpen && tabShown(gitZone.zone, gitTab.id)}
                 diffScope={gitTab.diffScope ?? (gitTab.stagedDiff ? 'staged' : null)}
                 onDiffScopeChange={handleGitScopeChange}
                 targetFilePath={gitTab.targetPath}
@@ -514,18 +599,19 @@ export const ContextSurfacePanes: React.FC = () => {
         </ZonePane>
       ) : null}
       {diffTabs.map((tab) => {
-        const active = diffZone.activeTab?.id === tab.id;
+        const active = tabShown(diffZone.zone, tab.id);
         return (
           <ZonePane
             key={tab.id}
             zone={diffZone.zone}
+            hostKey={hostKeyFor(diffZone.zone, tab.id)}
             interactive={interactive[diffZone.zone]}
             isOpen={diffZone.isOpen}
             hidden={contentHidden(diffZone.zone)}
             className={cn('absolute inset-0', !active && 'hidden')}
           >
             <React.Suspense fallback={null}>
-              <ContextPanelHeaderSlotProvider value={headerSlotFor(diffZone.zone, active)}>
+              <ContextPanelHeaderSlotProvider value={headerSlotFor(diffZone.zone, active ? tab.id : null)}>
                 {spacePreparing && !tab.targetDirectory ? <SpacePreparing /> : <DiffView
                   directory={tab.targetDirectory ?? draftSpaceDirectory}
                   visible={diffZone.isOpen && active}
@@ -546,15 +632,16 @@ export const ContextSurfacePanes: React.FC = () => {
       {terminalTab ? (
         <ZonePane
           zone={terminalZone.zone}
+          hostKey={terminalTab ? hostKeyFor(terminalZone.zone, terminalTab.id) : undefined}
           interactive={interactive[terminalZone.zone]}
           isOpen={terminalZone.isOpen}
           hidden={contentHidden(terminalZone.zone)}
-          className={cn('absolute inset-0', terminalZone.activeTab?.mode === 'terminal' ? 'block' : 'hidden')}
+          className={cn('absolute inset-0', terminalTab && tabShown(terminalZone.zone, terminalTab.id) ? 'block' : 'hidden')}
         >
-          <ContextPanelHeaderSlotProvider value={headerSlotFor(terminalZone.zone, terminalZone.activeTab?.mode === 'terminal')}>
+          <ContextPanelHeaderSlotProvider value={headerSlotFor(terminalZone.zone, terminalTab && tabShown(terminalZone.zone, terminalTab.id) ? terminalTab.id : null)}>
             <ZoneSurfaceDragContext.Provider value={terminalDragOut}>
               <TerminalView
-                visible={terminalZone.isOpen && terminalZone.activeTab?.mode === 'terminal'}
+                visible={Boolean(terminalTab && tabShown(terminalZone.zone, terminalTab.id))}
                 directory={terminalTab.targetDirectory}
                 onLastTabClosed={() => { if (directoryKey) closeContextPanelTab(directoryKey, terminalTab.id); }}
               />
@@ -565,14 +652,15 @@ export const ContextSurfacePanes: React.FC = () => {
       {walkthroughTab ? (
         <ZonePane
           zone={walkthroughZone.zone}
+          hostKey={walkthroughTab ? hostKeyFor(walkthroughZone.zone, walkthroughTab.id) : undefined}
           interactive={interactive[walkthroughZone.zone]}
           isOpen={walkthroughZone.isOpen}
           hidden={contentHidden(walkthroughZone.zone)}
-          className={cn('absolute inset-0', walkthroughZone.activeTab?.mode === 'walkthrough' ? 'block' : 'hidden')}
+          className={cn('absolute inset-0', walkthroughTab && tabShown(walkthroughZone.zone, walkthroughTab.id) ? 'block' : 'hidden')}
         >
           <React.Suspense fallback={null}>
-            <ContextPanelHeaderSlotProvider value={headerSlotFor(walkthroughZone.zone, walkthroughZone.activeTab?.mode === 'walkthrough')}>
-              <WalkthroughView directory={walkthroughTab.targetDirectory ?? effectiveDirectory} visible={walkthroughZone.isOpen && walkthroughZone.activeTab?.mode === 'walkthrough'} />
+            <ContextPanelHeaderSlotProvider value={headerSlotFor(walkthroughZone.zone, walkthroughTab && tabShown(walkthroughZone.zone, walkthroughTab.id) ? walkthroughTab.id : null)}>
+              <WalkthroughView directory={walkthroughTab.targetDirectory ?? effectiveDirectory} visible={Boolean(walkthroughTab && tabShown(walkthroughZone.zone, walkthroughTab.id))} />
             </ContextPanelHeaderSlotProvider>
           </React.Suspense>
         </ZonePane>
@@ -584,10 +672,11 @@ export const ContextSurfacePanes: React.FC = () => {
           <ZonePane
             key={tab.id}
             zone={pageZone.zone}
+            hostKey={hostKeyFor(pageZone.zone, tab.id)}
             interactive={interactive[pageZone.zone]}
             isOpen={pageZone.isOpen}
             hidden={contentHidden(pageZone.zone)}
-            className={cn('absolute inset-0', pageZone.activeTab?.id === tab.id ? 'block' : 'hidden')}
+            className={cn('absolute inset-0', tabShown(pageZone.zone, tab.id) ? 'block' : 'hidden')}
           >
             <ReceivedPagePanel receivedId={tab.targetPath} />
           </ZonePane>
@@ -600,13 +689,14 @@ export const ContextSurfacePanes: React.FC = () => {
         const guestId = pluginIdFromMode(tab.mode);
         const sharedSurface = surfaceGuestIds.has(guestId);
         const docking = surfaceDockings.get(guestId);
-        const shown = pluginZone.activeTab?.id === tab.id;
+        const shown = tabShown(pluginZone.zone, tab.id);
         const surfaceMounted = shown && pluginZone.isOpen;
         if (sharedSurface && !docking && !surfaceMounted) return null;
         return (
           <ZonePane
             key={tab.id}
             zone={pluginZone.zone}
+            hostKey={hostKeyFor(pluginZone.zone, tab.id)}
             interactive={interactive[pluginZone.zone]}
             isOpen={pluginZone.isOpen}
             hidden={contentHidden(pluginZone.zone)}

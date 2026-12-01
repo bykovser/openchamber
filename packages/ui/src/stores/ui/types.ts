@@ -10,6 +10,8 @@ import type { PermissionMode } from '../utils/permissionAutoAccept';
 import type { ContextPanelMode, PluginContextPanelMode } from '@/lib/surfaces/modes';
 import type { MobileWorkspaceTab } from '@/lib/mobileWorkspaceTabs';
 import type { ContextZone, ContextZonePlacement, MovedZoneViews } from '@/lib/workspace/zones';
+import type { ZoneLayouts } from '@/lib/workspace/tiling/zoneLayouts';
+import type { SplitAnchor } from '@/lib/workspace/tiling/splitTree';
 import type { WorkStatusPanelSectionId } from '@/components/chat/work-status/sections';
 import type { CommentLocationRequest } from '@/lib/commentLocation';
 import type { StateCreator } from 'zustand';
@@ -82,6 +84,7 @@ export type ContextPanelDirectoryState = {
   tabs: ContextPanelTab[];
   activeTabId: string | null;
   zones: MovedZoneViews;
+  layouts?: ZoneLayouts;
   touchedAt: number;
 };
 
@@ -293,6 +296,7 @@ export interface UIStore {
   showTerminalQuickKeysOnDesktop: boolean;
   sessionTabsEnabled: boolean;
   sessionTabsPerWorkspace: boolean;
+  contextPanelTilingEnabled: boolean;
   showOpenCodeUpdateNotifications: boolean;
   agentControlToolEnabled: boolean;
   agentScheduleToolEnabled: boolean;
@@ -385,6 +389,9 @@ export interface UIStore {
   moveContextFilePaths: (directory: string, fromPath: string, toPath: string, filesRoot?: string) => void;
   setActiveContextPanelTab: (directory: string, tabID: string) => void;
   reorderContextPanelTabs: (directory: string, activeTabID: string, overTabID: string) => void;
+  splitContextZoneTab: (directory: string, zone: ContextZone, groupID: string, tabID: string, anchor: SplitAnchor) => void;
+  moveContextZoneTab: (directory: string, zone: ContextZone, tabID: string, targetGroupID: string, index?: number) => void;
+  setContextZoneLayoutSizes: (directory: string, zone: ContextZone, path: number[], sizes: number[]) => void;
   closeContextPanelTab: (directory: string, tabID: string) => void;
   closeContextFile: (directory: string, filePath: string) => void;
   closeContextPanelTabs: (directory: string, tabIds: readonly string[]) => void;
@@ -559,6 +566,7 @@ export interface UIStore {
   setShowTerminalQuickKeysOnDesktop: (value: boolean) => void;
   setSessionTabsEnabled: (value: boolean) => void;
   setSessionTabsPerWorkspace: (value: boolean) => void;
+  setContextPanelTilingEnabled: (value: boolean) => void;
   setNotifyOnSubtasks: (value: boolean) => void;
   setDockBadgeEnabled: (value: boolean) => void;
   setAlwaysShowScrollbars: (value: boolean) => void;

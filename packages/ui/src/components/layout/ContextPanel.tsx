@@ -38,6 +38,24 @@ import { useTrackedItems } from '@/lib/trackedItems/interest';
 import type { TrackedItem, TrackedItemState } from '@/lib/trackedItems/model';
 import { trackerStateGlyph } from '@/lib/trackers/stateLook';
 import { clampContextEditorTreeWidth, isTrackerBranchTab, useUIStore, type ContextPanelMode } from '@/stores/useUIStore';
+import type { ContextPanelTab } from '@/stores/ui/types';
+import { openSession } from '@/lib/router/openSessionFromRoute';
+import { focusedGroupLeaf } from '@/lib/workspace/tiling/splitTree';
+import { resolveZoneLayout } from '@/lib/workspace/tiling/zoneLayouts';
+import { ZoneTiled } from './tiling/ZoneTiled';
+import { ZoneLeaf } from './tiling/ZoneLeaf';
+import { TileDragProvider } from './tiling/TileDragProvider';
+import { SplitAnchors } from '@/lib/workspace/tiling/SplitAnchors';
+import { useTileDragState } from '@/lib/workspace/tiling/tileDragContext';
+import { canSplitTile } from '@/lib/workspace/tiling/splittable';
+import { isSoleTileSourceRegion } from '@/lib/workspace/tiling/tileGroupIds';
+
+const SingleSplitAnchors: React.FC<{ groupId: string; tileIds: readonly string[] }> = ({ groupId, tileIds }) => {
+  const { activeTileId, activeTileMode, dropTarget } = useTileDragState();
+  if (activeTileId === null || activeTileMode === null || !canSplitTile(activeTileMode)) return null;
+  if (isSoleTileSourceRegion(tileIds, activeTileId)) return null;
+  return <SplitAnchors active={dropTarget?.groupId === groupId ? dropTarget.target : null} />;
+};
 import { useContextZoneCloseAction } from './useContextZoneCloseAction';
 import { useGitStatus } from '@/stores/useGitStore';
 import { useChildStoreManager } from '@/sync/sync-context';
@@ -60,13 +78,13 @@ import { sidebarPendingWidth } from './sidebarPendingWidth';
 import { changeRequestCopy } from '@/lib/source-control/changeRequestCopy';
 import { useChangeRequestTerm } from '@/lib/source-control/providers/registry';
 import { ContextPanelHeaderSlotProvider } from './contextPanelHeaderSlot';
-import { CLOSED_ZONE_VIEW, CONTEXT_ZONE_DEFAULT_WIDTH, getZoneView, isZoneShown, resolveZoneActiveTab, sideZoneWidth, type ContextZone } from '@/lib/workspace/zones';
+import { CLOSED_ZONE_VIEW, CONTEXT_ZONE_DEFAULT_WIDTH, getZoneView, isZoneShown, resolveZoneActiveTab, sideZoneWidth, zoneOfMode, type ContextZone } from '@/lib/workspace/zones';
 import { registerCloseTabTarget } from '@/lib/closeTabTarget';
 import { useClosingZoneTab } from './useClosingZoneTab';
 import { ZoneMoveMenuItems } from './ZoneMoveMenuItems';
 import { beginZoneDrag, cancelZoneDrag, finishZoneDrag, startZoneDragGesture, updateZoneDrag } from './zoneDrag';
-import { setZoneBody, setZoneHeaderSlot } from './zoneHosts';
-import { useOpenUntilSettled, useOpenWhenSettled } from './useOpenUntilSettled';
+import { setZoneBody, setZoneBodyByKey, setZoneHeaderSlot, setZoneHeaderSlotByKey, zoneHostKey } from './zoneHosts';
+import { useOpenWhenSettled } from './useOpenUntilSettled';
 import { isZoneExposed } from './zoneInteractiveContext';
 import { DockedPanelSurfaceContext } from '@/hooks/usePageColors';
 import { ContextZoneWindowButtons } from './ContextZoneWindowButtons';
@@ -327,10 +345,6 @@ const truncateTabLabel = (value: string, maxChars: number): string => {
 const HEADER_DRAG_DISTANCE_PX = 8;
 const HEADER_DRAG_EXCLUDED = 'button, a, input, textarea, select, label, [role="button"], [role="tab"], [role="combobox"], [role="switch"], [role="slider"], [data-sortable-tab-id], [contenteditable="true"]';
 
-const isRemountedSurface = (mode: ContextPanelMode): boolean => (
-  mode === 'context' || mode === 'pr' || mode === 'notes' || mode === 'workflows'
-);
-
 const CONTEXT_PANEL_DEFAULT_HEIGHT = 320;
 const CONTEXT_PANEL_MIN_HEIGHT = 160;
 const CONTEXT_CHAT_MIN_HEIGHT = 200;
@@ -386,6 +400,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
 
   const panelState = useGuestTabsInScope(useUIStore((state) => (directoryKey ? state.contextPanelByDirectory[directoryKey] : undefined)));
   const placement = useUIStore((state) => state.contextSurfaceZones);
+  const contextPanelTilingEnabled = useUIStore((state) => state.contextPanelTilingEnabled);
   const closeContextPanelTab = useUIStore((state) => state.closeContextPanelTab);
   const pinContextPanelTab = useUIStore((state) => state.pinContextPanelTab);
   const toggleContextPanelExpanded = useUIStore((state) => state.toggleContextPanelExpanded);
@@ -406,13 +421,28 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const registerHeaderSlot = React.useCallback((element: HTMLDivElement | null) => {
     setHeaderSlotEl(element);
     setZoneHeaderSlot(zone, element);
+    setZoneHeaderSlotByKey(zoneHostKey(zone, 'root'), element);
   }, [zone]);
   const registerBody = React.useCallback((element: HTMLDivElement | null) => {
     setZoneBody(zone, element);
+    setZoneBodyByKey(zoneHostKey(zone, 'root'), element);
   }, [zone]);
 
   const tabs = React.useMemo(() => panelState?.tabs ?? [], [panelState?.tabs]);
-  const storedActiveTab = panelState ? resolveZoneActiveTab(panelState, placement, zone) : null;
+  const zoneTabs = React.useMemo(
+    () => tabs.filter((tab) => zoneOfMode(placement, tab.mode) === zone),
+    [placement, tabs, zone],
+  );
+  const tabsById = React.useMemo(() => new Map(tabs.map((tab) => [tab.id, tab])), [tabs]);
+  const zoneLayout = React.useMemo(
+    () => resolveZoneLayout(panelState, placement, zone),
+    [panelState, placement, zone],
+  );
+  const isTiled = contextPanelTilingEnabled && zoneLayout?.root.kind === 'split';
+  const layoutActiveTabId = contextPanelTilingEnabled && zoneLayout ? focusedGroupLeaf(zoneLayout)?.activeTileId ?? null : null;
+  const storedActiveTab = panelState
+    ? (layoutActiveTabId ? tabs.find((tab) => tab.id === layoutActiveTabId) ?? resolveZoneActiveTab(panelState, placement, zone) : resolveZoneActiveTab(panelState, placement, zone))
+    : null;
   const zoneView = panelState ? getZoneView(panelState, zone) : CLOSED_ZONE_VIEW;
   const workStatusReserved = useRightSlotStore((state) => state.workStatusReserved);
   const workStatusBesidePanel = useRightSlotStore((state) => state.workStatusBesidePanel);
@@ -477,7 +507,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
     : isExpanded && areaSize !== null
       ? (isVertical ? Math.max(CONTEXT_PANEL_MIN_HEIGHT, areaSize - expandedChatSize) : Math.max(CONTEXT_PANEL_MIN_WIDTH, areaSize - expandedChatSize))
       : clampSize(desiredSize, areaSize);
-  const showsChatTabs = isOpen && activeTab?.mode === 'chat';
+  const showsChatTabs = isOpen && (activeTab?.mode === 'chat' || isTiled || (contextPanelTilingEnabled && zoneTabs.length > 1));
   const chatSessionIDs = React.useMemo(() => {
     const ids: string[] = [];
     if (!showsChatTabs) return ids;
@@ -704,6 +734,8 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   }, [directoryKey, toggleContextPanelExpanded, zone]);
 
   const isMultiInstanceMode = activeTab?.mode === 'file' || activeTab?.mode === 'chat' || activeTab?.mode === 'browser' || activeTab?.mode === 'pr' || activeTab?.mode === 'pages';
+  const showAllZoneTabs = contextPanelTilingEnabled && zoneTabs.length > 1;
+  const showTabStrip = isMultiInstanceMode || showAllZoneTabs;
   const activeModeTabs = React.useMemo(() => {
     if (!activeTab) return [];
     const modeTabs = tabs.filter((tab) => tab.mode === activeTab.mode);
@@ -713,12 +745,11 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   }, [activeTab, tabs]);
   const trackerBranch = useGitStatus(activeTab?.mode === 'pr' && directoryKey ? directoryKey : null)?.current ?? null;
 
-  const activeTabId = activeTab?.id;
-  const tabItems = React.useMemo(() => {
-    const fileFolders = getDisambiguatingFolders(activeModeTabs
+  const buildTabItemsFor = React.useCallback((list: ContextPanelTab[], activeID: string | null, open: boolean) => {
+    const fileFolders = getDisambiguatingFolders(list
       .filter((tab) => tab.mode === 'file')
       .map((tab) => getRelativePathLabel(tab.targetPath, effectiveDirectory)));
-    return activeModeTabs.map((tab) => {
+    return list.map((tab) => {
       const branchTab = isTrackerBranchTab(tab);
       const rawLabel = branchTab ? trackerBranch || t('contextPanel.tracker.branchTab') : getTabLabel(tab, sessionTitleById, tabT);
       const label = truncateTabLabel(rawLabel, CONTEXT_TAB_LABEL_MAX_CHARS);
@@ -727,39 +758,62 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
         id: tab.id,
         label,
         labelFolder: tab.mode === 'file' ? fileFolders.get(tabPathLabel) : undefined,
-        icon: getTabIcon(tab, faviconByOrigin, tab.id === activeTabId, isOpen),
+        icon: getTabIcon(tab, faviconByOrigin, tab.id === activeID, open),
         title: tabPathLabel ? `${rawLabel}: ${tabPathLabel}` : rawLabel,
         closeLabel: t('contextPanel.tab.closeTabAria', { label }),
-        closeShortcut: tab.id === activeTabId && isDesktopShell() ? formatShortcutForDisplay('mod+w', '') : undefined,
+        closeShortcut: tab.id === activeID && isDesktopShell() ? formatShortcutForDisplay('mod+w', '') : undefined,
         closable: !branchTab,
         preview: tab.preview,
       };
     });
-  }, [activeModeTabs, activeTabId, effectiveDirectory, faviconByOrigin, isOpen, sessionTitleById, t, tabT, trackerBranch]);
+  }, [effectiveDirectory, faviconByOrigin, sessionTitleById, t, tabT, trackerBranch]);
 
-  const activeNonChatContent = activeTab?.mode === 'context'
-        ? <ContextPanelHeaderSlotProvider value={headerSlotEl}><ContextPanelContent /></ContextPanelHeaderSlotProvider>
-        : activeTab?.mode === 'pr'
-                ? (activeTab.targetPath
-                    ? (
-                      <TrackerItemView
-                        key={activeTab.id}
-                        url={activeTab.targetPath}
-                        directory={activeTab.targetDirectory ?? effectiveDirectory}
-                        panelDirectory={effectiveDirectory}
-                        tabId={activeTab.id}
-                        foreign={Boolean(activeTab.targetDirectory)}
-                        visible={isOpen}
-                      />
-                    )
-                    : <PullRequestView />)
-            : activeTab?.mode === 'notes'
-                ? <ContextPanelHeaderSlotProvider value={headerSlotEl}><ProjectContextPanel visible={isOpen} /></ContextPanelHeaderSlotProvider>
-            : activeTab?.mode === 'workflows'
-                ? <ContextPanelHeaderSlotProvider value={headerSlotEl}><WorkflowsPanel directory={effectiveDirectory || null} /></ContextPanelHeaderSlotProvider>
-            : activeTab?.mode === 'pages' && !activeTab.targetPath
-                ? <ReceivedPagesTab />
-        : null;
+  const activeTabId = activeTab?.id;
+  const singleTabStripGroupId = zoneLayout?.root.kind === 'group' ? zoneLayout.root.id : undefined;
+  const tabItems = React.useMemo(
+    () => buildTabItemsFor(showAllZoneTabs ? zoneTabs : activeModeTabs, activeTabId ?? null, isOpen),
+    [activeModeTabs, activeTabId, buildTabItemsFor, isOpen, showAllZoneTabs, zoneTabs],
+  );
+
+  const renderInline = React.useCallback((tab: ContextPanelTab, slot: HTMLElement | null): React.ReactNode => {
+    switch (tab.mode) {
+      case 'context':
+        return <ContextPanelHeaderSlotProvider value={slot}><ContextPanelContent /></ContextPanelHeaderSlotProvider>;
+      case 'pr':
+        return tab.targetPath
+          ? (
+            <TrackerItemView
+              key={tab.id}
+              url={tab.targetPath}
+              directory={tab.targetDirectory ?? effectiveDirectory}
+              panelDirectory={effectiveDirectory}
+              tabId={tab.id}
+              foreign={Boolean(tab.targetDirectory)}
+              visible
+            />
+          )
+          : <PullRequestView />;
+      case 'notes':
+        return <ContextPanelHeaderSlotProvider value={slot}><ProjectContextPanel visible /></ContextPanelHeaderSlotProvider>;
+      case 'workflows':
+        return <ContextPanelHeaderSlotProvider value={slot}><WorkflowsPanel directory={effectiveDirectory || null} /></ContextPanelHeaderSlotProvider>;
+      case 'subagents':
+        return <SubagentsPanel directory={effectiveDirectory || null} />;
+      case 'pages':
+        return tab.targetPath ? null : <ReceivedPagesTab />;
+      default:
+        return null;
+    }
+  }, [effectiveDirectory]);
+
+  const isInlineTab = React.useCallback((tab: ContextPanelTab | null): boolean => Boolean(tab && (
+    tab.mode === 'context'
+    || tab.mode === 'pr'
+    || tab.mode === 'notes'
+    || tab.mode === 'workflows'
+    || tab.mode === 'subagents'
+    || (tab.mode === 'pages' && !tab.targetPath)
+  )), []);
 
   const isFileTabActive = activeTab?.mode === 'file';
 
@@ -779,7 +833,9 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
         return null;
       }
       const { id, index, allIds, close } = args;
-      const filePath = tabs.find((tab) => tab.id === id && tab.mode === 'file')?.targetPath;
+      const menuTab = tabs.find((tab) => tab.id === id) ?? activeTab;
+      const filePath = menuTab?.mode === 'file' ? menuTab.targetPath : null;
+      const chatSessionID = menuTab?.mode === 'chat' ? getSessionIDFromDedupeKey(menuTab.dedupeKey) : null;
       const copyPath = (value: string, relative: boolean) => {
         void copyTextToClipboard(value).then((result) => {
           if (result.ok) {
@@ -818,6 +874,16 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
               <ContextMenuSeparator />
             </>
           )}
+          {chatSessionID ? (
+            <>
+              <ContextMenuItem onClick={() => {
+                void openSession(chatSessionID, { directory: menuTab?.targetDirectory ?? effectiveDirectory });
+              }}>
+                <Icon name="chat-4" className="me-2 size-4" /> {t('contextPanel.tab.openInMainChat')}
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+            </>
+          ) : null}
           <ContextMenuItem onClick={close}>
             <Icon name="close" className="me-2 size-4" />
             {t('contextPanel.tab.menu.close')}
@@ -843,7 +909,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
           {activeTab ? (
             <>
               <ContextMenuSeparator />
-              <ZoneMoveMenuItems mode={activeTab.mode} />
+              <ZoneMoveMenuItems mode={menuTab?.mode ?? activeTab.mode} />
             </>
           ) : null}
         </>
@@ -901,12 +967,80 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
     return () => headerEl.removeEventListener('pointerdown', handleHeaderPointerDown);
   }, [handleHeaderPointerDown, headerEl]);
 
+  const zoneActions = (
+    <>
+      {activeTab?.mode === 'browser' ? (
+        <Tooltip>
+        <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            if (!directoryKey) return;
+            openNewContextBrowserTab(directoryKey);
+          }}
+          className="h-7 w-7 p-0"
+          aria-label={t('contextPanel.browser.newTab')}
+        >
+          <Icon name="add" className="h-3.5 w-3.5" />
+        </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" sideOffset={6}>{t('contextPanel.browser.newTab')}</TooltipContent>
+        </Tooltip>
+      ) : null}
+      {isFileTabActive ? (['left', 'right'] as const).map((side) => {
+        const isTree = side === fileTreeSide;
+        if (!isTree && !hasOpenEditorFile) return null;
+        const label = isTree ? t('contextRail.editorTree.toggle') : t('contextRail.editor.toggle');
+        const shown = isTree ? contextEditorTreeVisible : showsEditor;
+        const tooltip = isTree
+          ? t(shown ? 'contextTooltips.panel.hideFileTree' : 'contextTooltips.panel.showFileTree')
+          : t(shown ? 'contextTooltips.panel.hideFileEditor' : 'contextTooltips.panel.showFileEditor');
+        return (
+          <Tooltip key={side}>
+          <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={isTree ? toggleContextEditorTree : toggleContextEditor}
+            className="h-7 w-7 p-0"
+            aria-label={label}
+            aria-pressed={shown}
+          >
+            <Icon name={side === 'left' ? 'layout-left' : 'layout-right'} className="h-3.5 w-3.5" />
+          </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={6}>{tooltip}</TooltipContent>
+          </Tooltip>
+        );
+      }) : null}
+      <ContextZoneWindowButtons expandable={!isTreeOnly && !variant} expanded={isExpanded} onToggleExpanded={handleToggleExpanded} />
+      <Tooltip>
+      <TooltipTrigger asChild>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={handleClose}
+        className="h-7 w-7 p-0"
+        aria-label={closeButtonLabel}
+      >
+        <Icon name="close" className="h-3.5 w-3.5" />
+      </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={6}>{closeButtonLabel}</TooltipContent>
+      </Tooltip>
+    </>
+  );
+
   const header = (
     <header
       ref={setHeaderEl}
       className="group/panel-header flex min-h-10 select-none items-stretch border-b border-border"
     >
-      {isMultiInstanceMode ? (
+      {showTabStrip ? (
         <SortableTabsStrip
           items={tabItems}
           activeId={activeTab?.id ?? null}
@@ -931,9 +1065,11 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
           onDoubleClickTab={(tabID) => {
             if (directoryKey) pinContextPanelTab(directoryKey, tabID);
           }}
-          layoutMode="scrollable"
+          layoutMode={tabItems.length === 1 ? 'fit' : 'scrollable'}
           scrollWithWheel={isFileTabActive}
           variant="default"
+          dndMode={contextPanelTilingEnabled ? 'shared' : 'internal'}
+          groupId={singleTabStripGroupId}
           tabContextMenu={renderTabContextMenu}
           onTabDragOut={handleTabDragOut}
         />
@@ -949,69 +1085,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
         </>
       )}
       <div className="flex h-10 shrink-0 items-center gap-1 self-start px-1.5">
-        {activeTab?.mode === 'browser' ? (
-          <Tooltip>
-          <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              if (!directoryKey) return;
-              openNewContextBrowserTab(directoryKey);
-            }}
-            className="h-7 w-7 p-0"
-            aria-label={t('contextPanel.browser.newTab')}
-          >
-            <Icon name="add" className="h-3.5 w-3.5" />
-          </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={6}>{t('contextPanel.browser.newTab')}</TooltipContent>
-          </Tooltip>
-        ) : null}
-        {isFileTabActive ? (['left', 'right'] as const).map((side) => {
-          const isTree = side === fileTreeSide;
-          if (!isTree && !hasOpenEditorFile) return null;
-          const label = isTree ? t('contextRail.editorTree.toggle') : t('contextRail.editor.toggle');
-          const shown = isTree ? contextEditorTreeVisible : showsEditor;
-          const tooltip = isTree
-            ? t(shown ? 'contextTooltips.panel.hideFileTree' : 'contextTooltips.panel.showFileTree')
-            : t(shown ? 'contextTooltips.panel.hideFileEditor' : 'contextTooltips.panel.showFileEditor');
-          return (
-            <Tooltip key={side}>
-            <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={isTree ? toggleContextEditorTree : toggleContextEditor}
-              className="h-7 w-7 p-0"
-              aria-label={label}
-              aria-pressed={shown}
-            >
-              <Icon name={side === 'left' ? 'layout-left' : 'layout-right'} className="h-3.5 w-3.5" />
-            </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={6}>{tooltip}</TooltipContent>
-            </Tooltip>
-          );
-        }) : null}
-        <ContextZoneWindowButtons expandable={!isTreeOnly && !variant} expanded={isExpanded} onToggleExpanded={handleToggleExpanded} />
-        <Tooltip>
-        <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={handleClose}
-          className="h-7 w-7 p-0"
-          aria-label={closeButtonLabel}
-        >
-          <Icon name="close" className="h-3.5 w-3.5" />
-        </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={6}>{closeButtonLabel}</TooltipContent>
-        </Tooltip>
+        {zoneActions}
       </div>
     </header>
   );
@@ -1045,7 +1119,6 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   });
 
   const contentHidden = !isZoneExposed(isOpen, useOpenWhenSettled(isOpen), activeTab?.mode);
-  const contentShown = useOpenUntilSettled(isOpen);
   const panelStyle: React.CSSProperties = {
     ...(variant === 'center' ? null : isVertical
       ? { height: slotSize, maxHeight: '100%' }
@@ -1119,11 +1192,72 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
         inert={contentHidden || undefined}
       >
       <DockedPanelSurfaceContext.Provider value>
-      {header}
-      <div ref={registerBody} className="relative min-h-0 flex-1 overflow-hidden">
-        {activeTab?.mode === 'subagents' ? (contentShown ? <SubagentsPanel directory={effectiveDirectory || null} /> : null)
-          : activeTab && (isRemountedSurface(activeTab.mode) || (activeTab.mode === 'pages' && !activeTab.targetPath)) ? activeNonChatContent : null}
-      </div>
+      {isTiled && zoneLayout ? (
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <ZoneTiled
+            directoryKey={directoryKey}
+            zone={zone}
+            layout={zoneLayout}
+            tabsById={tabsById}
+            renderLeaf={(group) => {
+              const leafTabs = group.tileIds
+                .map((id) => tabsById.get(id))
+                .filter((tab): tab is ContextPanelTab => Boolean(tab));
+              const leafActiveTab = leafTabs.find((tab) => tab.id === group.activeTileId) ?? leafTabs[leafTabs.length - 1] ?? null;
+              const items = buildTabItemsFor(leafTabs, leafActiveTab?.id ?? null, true);
+              const focused = zoneLayout.focusedGroupId === group.id;
+              return (
+                <ZoneLeaf
+                  key={group.id}
+                  zone={zone}
+                  group={group}
+                  activeTab={leafActiveTab}
+                  items={items}
+                  isFocused={focused}
+                  inline={isInlineTab(leafActiveTab)}
+                  zoneActions={focused ? zoneActions : undefined}
+                  onSelect={(tabID) => {
+                    if (directoryKey) setActiveContextPanelTab(directoryKey, tabID);
+                  }}
+                  onClose={(tabID) => {
+                    if (directoryKey) closeContextPanelTab(directoryKey, tabID);
+                  }}
+                  onReorder={(activeTabID, overTabID) => {
+                    if (directoryKey) reorderContextPanelTabs(directoryKey, activeTabID, overTabID);
+                  }}
+                  onDoubleClickTab={(tabID) => {
+                    if (directoryKey) pinContextPanelTab(directoryKey, tabID);
+                  }}
+                  onFocus={() => {
+                    if (directoryKey && leafActiveTab) setActiveContextPanelTab(directoryKey, leafActiveTab.id);
+                  }}
+                  renderInline={renderInline}
+                  tabContextMenu={renderTabContextMenu}
+                />
+              );
+            }}
+          />
+        </div>
+      ) : contextPanelTilingEnabled && zoneLayout?.root.kind === 'group' ? (
+        <TileDragProvider directoryKey={directoryKey} zone={zone} tabsById={tabsById}>
+          {header}
+          <div
+            ref={registerBody}
+            className="relative min-h-0 flex-1 overflow-hidden"
+            data-context-group-body={zoneLayout.root.id}
+          >
+            {activeTab ? renderInline(activeTab, headerSlotEl) : null}
+            <SingleSplitAnchors groupId={zoneLayout.root.id} tileIds={zoneLayout.root.tileIds} />
+          </div>
+        </TileDragProvider>
+      ) : (
+        <>
+          {header}
+          <div ref={registerBody} className="relative min-h-0 flex-1 overflow-hidden">
+            {activeTab ? renderInline(activeTab, headerSlotEl) : null}
+          </div>
+        </>
+      )}
       </DockedPanelSurfaceContext.Provider>
       </div>
     </aside>

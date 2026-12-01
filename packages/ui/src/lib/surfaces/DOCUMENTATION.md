@@ -141,7 +141,9 @@ keep the full height). The chat is always the centre and cannot move.
 - Another window's move is adopted through the `storage` event
   (`zoneSync.ts`); each window keeps its own open zones.
 - A surface moves between zones whole; its tabs never split across zones.
-  Showing a reference page beside a form by dragging one `pages` tab to
+  Within one zone, its tabs may occupy different tiled groups (see
+  `components/layout/DOCUMENTATION.md`); that does not move the surface across
+  zones. Showing a reference page beside a form by dragging one `pages` tab to
   another zone was weighed and rejected as not worth building.
 
 ### Why an expanded zone stays in the layout and not over the chat

@@ -1,5 +1,8 @@
 import { shownMobileWorkspaceTabs, storedMobileWorkspaceTabOrder } from '@/lib/mobileWorkspaceTabs';
 import { carrySurfaceToZone, getZoneView, resolveZoneActiveTabId, withZoneView, zoneOfMode, CONTEXT_ZONES } from '@/lib/workspace/zones';
+import { syncZoneLayouts, tabsInZone } from '@/lib/workspace/tiling/zoneLayouts';
+import { focusedGroupLeaf } from '@/lib/workspace/tiling/splitTree';
+import { resolveZoneLayout } from '@/lib/workspace/tiling/zoneLayouts';
 import type { ContextZonePlacement } from '@/lib/workspace/zones';
 import { sanitizeWorkStatusSectionOrder } from '@/components/chat/work-status/sections';
 import { clampContextEditorTreeWidth, clampGitSidebarWidth } from './preferences';
@@ -228,7 +231,17 @@ export const createWorkspaceActions: UIStoreSlice<
       let contextZoneReturnStack = state.contextZoneReturnStack;
       for (const [directory, panel] of Object.entries(state.contextPanelByDirectory)) {
         const prevDest = getZoneView(panel, zone);
-        const nextPanel = carrySurfaceToZone(panel, mode, from, zone, placement);
+        const sourceWasOpen = getZoneView(panel, from).isOpen;
+        let nextPanel = syncZoneLayouts(carrySurfaceToZone(panel, mode, from, zone, placement), placement);
+        const remainingSourceTabs = tabsInZone(nextPanel.tabs, placement, from);
+        if (sourceWasOpen && !getZoneView(nextPanel, from).isOpen && remainingSourceTabs.length > 0) {
+          const sourceLayout = resolveZoneLayout(nextPanel, placement, from);
+          const sourceActive = (sourceLayout ? focusedGroupLeaf(sourceLayout)?.activeTileId : null)
+            ?? remainingSourceTabs[remainingSourceTabs.length - 1]?.id;
+          if (sourceActive) {
+            nextPanel = withZoneView(nextPanel, from, { isOpen: true, activeTabId: sourceActive });
+          }
+        }
         const nextDest = getZoneView(nextPanel, zone);
         byDirectory[directory] = nextPanel;
         if (!getZoneView(nextPanel, from).isOpen) {

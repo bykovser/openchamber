@@ -311,6 +311,8 @@ const PanelsAndLinksSection: React.FC = () => {
   const setSessionTabsEnabled = useUIStore((state) => state.setSessionTabsEnabled);
   const sessionTabsPerWorkspace = useUIStore((state) => state.sessionTabsPerWorkspace);
   const setSessionTabsPerWorkspace = useUIStore((state) => state.setSessionTabsPerWorkspace);
+  const contextPanelTilingEnabled = useUIStore((state) => state.contextPanelTilingEnabled);
+  const setContextPanelTilingEnabled = useUIStore((state) => state.setContextPanelTilingEnabled);
   const layoutAnimations = useUIStore((state) => state.layoutAnimations);
   const setLayoutAnimations = useUIStore((state) => state.setLayoutAnimations);
   const openLinksInBrowserPanel = useUIStore((state) => state.openLinksInBrowserPanel);
@@ -342,6 +344,16 @@ const PanelsAndLinksSection: React.FC = () => {
           ariaLabel={t('settings.openchamber.visual.field.sessionTabsPerWorkspaceAria')}
           info={t('settings.openchamber.visual.field.sessionTabsPerWorkspaceInfo')}
           className="ps-6"
+        />
+      ) : null}
+      {!isMobile ? (
+        <SettingsCheckboxRow
+          checked={contextPanelTilingEnabled}
+          onChange={setContextPanelTilingEnabled}
+          label={t('settings.openchamber.visual.field.panelTiling')}
+          ariaLabel={t('settings.openchamber.visual.field.panelTilingAria')}
+          info={t('settings.openchamber.visual.field.panelTilingInfo')}
+          settingsItem="appearance.panel-tiling"
         />
       ) : null}
       {!isMobile ? (

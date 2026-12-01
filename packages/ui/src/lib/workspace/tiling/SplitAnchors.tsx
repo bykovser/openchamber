@@ -1,0 +1,104 @@
+﻿import React from 'react';
+
+import { Icon } from '@/components/icon/Icon';
+import type { IconName } from '@/components/icon/icons';
+import { useI18n } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
+import type { SplitAnchor } from './splitTree';
+
+type AnchorConfig = { anchor: SplitAnchor; zoneClassName: string; icon: IconName };
+
+const ANCHOR_CONFIG: readonly AnchorConfig[] = [
+  { anchor: 'left', zoneClassName: 'inset-y-0 start-0 w-[28%]', icon: 'arrow-left' },
+  { anchor: 'right', zoneClassName: 'inset-y-0 end-0 w-[28%]', icon: 'arrow-right' },
+  { anchor: 'top', zoneClassName: 'inset-x-0 top-0 h-[28%]', icon: 'arrow-up' },
+  { anchor: 'bottom', zoneClassName: 'inset-x-0 bottom-0 h-[28%]', icon: 'arrow-down' },
+];
+
+const AnchorZone: React.FC<{
+  anchor: SplitAnchor;
+  label: string;
+  zoneClassName: string;
+  icon: IconName;
+  active: boolean;
+}> = ({ anchor, label, zoneClassName, icon, active }) => (
+  <div
+    role="presentation"
+    aria-label={label}
+    title={label}
+    data-drop-anchor={anchor}
+    data-drop-active={active ? 'true' : undefined}
+    className={cn(
+      'pointer-events-none absolute flex flex-col items-center justify-center gap-1 transition-colors duration-100',
+      zoneClassName,
+      active
+        ? 'bg-[color-mix(in_srgb,var(--interactive-selection)_35%,transparent)] ring-2 ring-inset ring-[var(--primary-base)]'
+        : 'bg-transparent',
+    )}
+  >
+    <Icon
+      name={icon}
+      className={cn(
+        'h-5 w-5 transition-opacity duration-100',
+        active ? 'text-[var(--primary-base)] opacity-100' : 'opacity-0',
+      )}
+    />
+    <span className={cn(
+      'max-w-full truncate px-1 text-[10px] text-[var(--primary-base)] transition-opacity duration-100',
+      active ? 'opacity-100' : 'opacity-0',
+    )}>
+      {label}
+    </span>
+  </div>
+);
+
+const CenterTarget: React.FC<{ active: boolean }> = ({ active }) => {
+  const { t } = useI18n();
+  const label = t('tiling.centerTarget');
+  return (
+    <div
+      aria-label={label}
+      data-drop-anchor="center"
+      data-drop-active={active ? 'true' : undefined}
+      className={cn(
+        'pointer-events-none absolute left-1/2 top-1/2 z-10 flex h-14 w-44 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-1 rounded-lg border border-dashed transition-colors duration-100',
+        active
+          ? 'border-[var(--primary-base)] bg-[color-mix(in_srgb,var(--interactive-selection)_35%,var(--background))] text-foreground ring-2 ring-[var(--primary-base)]/30'
+          : 'border-[var(--border)] bg-[color-mix(in_srgb,var(--background)_82%,transparent)] text-muted-foreground shadow-sm backdrop-blur-[2px]',
+      )}
+    >
+      <Icon name="add" className="h-4 w-4" />
+      <span className="text-[10px]">{label}</span>
+    </div>
+  );
+};
+
+// Edge targets peel the dragged tile into a new split beside the pane; the
+// center target merges it in as another tab. Which one is live comes from the
+// pointer, computed once in TileDragProvider, so nothing here competes for
+// hover and the highlight cannot oscillate.
+export const SplitAnchors: React.FC<{ active: SplitAnchor | 'center' | null }> = ({ active }) => {
+  const { t } = useI18n();
+  const labels: Record<SplitAnchor, string> = {
+    left: t('tiling.splitAnchor.left'),
+    right: t('tiling.splitAnchor.right'),
+    top: t('tiling.splitAnchor.top'),
+    bottom: t('tiling.splitAnchor.bottom'),
+  };
+
+  return (
+    <div className="pointer-events-none absolute inset-0 z-30" aria-hidden={active === null}>
+      {ANCHOR_CONFIG.map(({ anchor, zoneClassName, icon }) => (
+        <AnchorZone
+          key={anchor}
+          anchor={anchor}
+          label={labels[anchor]}
+          zoneClassName={zoneClassName}
+          icon={icon}
+          active={active === anchor}
+        />
+      ))}
+      <CenterTarget active={active === 'center'} />
+    </div>
+  );
+};

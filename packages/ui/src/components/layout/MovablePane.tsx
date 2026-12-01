@@ -5,16 +5,18 @@ import { useZoneHostsStore } from './zoneHosts';
 
 type HostParent = HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void };
 
-export const MovablePane: React.FC<{ zone: ContextZone; children: React.ReactNode }> = ({ zone, children }) => {
+export const MovablePane: React.FC<{ zone: ContextZone; hostKey?: string; children: React.ReactNode }> = ({ zone, hostKey, children }) => {
   const [node] = React.useState(() => {
     const element = document.createElement('div');
     element.style.display = 'contents';
     return element;
   });
-  const host = useZoneHostsStore((state) => state.body[zone]);
+  const host = useZoneHostsStore((state) => (hostKey ? state.bodyByKey[hostKey] ?? state.body[zone] : state.body[zone]));
 
   React.useLayoutEffect(() => {
-    const parent: HostParent | null = host ?? useZoneHostsStore.getState().body[zone];
+    const parent: HostParent | null = host ?? (hostKey
+      ? useZoneHostsStore.getState().bodyByKey[hostKey] ?? useZoneHostsStore.getState().body[zone]
+      : useZoneHostsStore.getState().body[zone]);
     if (!parent) {
       node.remove();
       return;
@@ -29,7 +31,7 @@ export const MovablePane: React.FC<{ zone: ContextZone; children: React.ReactNod
     if (focused instanceof HTMLElement && node.contains(focused) && document.activeElement !== focused) {
       focused.focus({ preventScroll: true });
     }
-  }, [host, node, zone]);
+  }, [host, hostKey, node, zone]);
 
   React.useLayoutEffect(() => () => node.remove(), [node]);
 

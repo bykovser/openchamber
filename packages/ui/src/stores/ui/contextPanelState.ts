@@ -33,6 +33,8 @@ import {
   resolveActiveContextPanelTabID,
   migrateLegacyContextTabId,
 } from './contextTabs';
+import { migrate, type PanelLayout } from '@/lib/workspace/tiling/splitTree';
+import { renameZoneLayoutTabs, syncZoneLayouts, type ZoneLayouts } from '@/lib/workspace/tiling/zoneLayouts';
 
 const persistedPixelsSchema = z.number().finite().optional().catch(undefined);
 
@@ -61,13 +63,13 @@ export const touchContextPanelState = (
 ): ContextPanelDirectoryState => {
   if (prev) {
     const tabs = sanitizeContextPanelTabs(prev.tabs);
-    return settleZones({
+    return syncZoneLayouts(settleZones({
       ...prev,
       tabs,
       activeTabId: migrateLegacyContextTabId(prev.activeTabId, tabs),
       zones: migrateZoneViews(prev.zones, tabs),
       touchedAt: Date.now(),
-    }, placement);
+    }, placement), placement);
   }
 
   return {
@@ -123,14 +125,14 @@ export const upsertContextPanelTab = (
     : resolveZoneActiveTabId(current.tabs, placement, zone, view.activeTabId) ?? nextTab.id;
   const clampedTabs = clampContextPanelTabs(tabs, CONTEXT_PANEL_MAX_TABS, activeTabId);
 
-  return settleZones(withZoneView({
+  return syncZoneLayouts(settleZones(withZoneView({
     ...current,
     tabs: clampedTabs,
     touchedAt: Date.now(),
   }, zone, {
     isOpen: reveal ? true : view.isOpen,
     activeTabId,
-  }), placement);
+  }), placement), placement);
 };
 
 export const closeContextPanelTabs = (
@@ -174,7 +176,7 @@ export const closeContextPanelTabs = (
     const patch = views[zone];
     if (patch) next = withZoneView(next, zone, patch);
   }
-  return settleZones(next, placement);
+  return syncZoneLayouts(settleZones(next, placement), placement);
 };
 
 export const reorderContextPanelTabs = (
@@ -248,6 +250,13 @@ export const moveContextPanelFileTabs = (
     const renamedId = activeTabId ? renamed.get(activeTabId) : undefined;
     if (renamedId) next = withZoneView(next, zone, { activeTabId: renamedId });
   }
+  if (current.layouts) {
+    const layouts: ZoneLayouts = {};
+    for (const [zone, layout] of Object.entries(current.layouts)) {
+      if (layout) layouts[zone as ContextZone] = renameZoneLayoutTabs(layout, renamed);
+    }
+    next = { ...next, layouts };
+  }
   return next;
 };
 
@@ -290,6 +299,7 @@ export const sanitizeContextPanelByDirectory = (
       targetDirectory?: string | null;
       dedupeKey?: unknown;
       label?: unknown;
+      layouts?: unknown;
     };
 
     let tabs = sanitizeContextPanelTabs(candidate.tabs);
@@ -311,6 +321,18 @@ export const sanitizeContextPanelByDirectory = (
 
     const resolvedTabId = resolveActiveContextPanelTabID(clampedTabs, resolvedActiveTabId);
     const zones = migrateZoneViews(candidate.zones, clampedTabs);
+    const layouts: ZoneLayouts = {};
+    if (candidate.layouts && typeof candidate.layouts === 'object' && !Array.isArray(candidate.layouts)) {
+      const ids = clampedTabs.map((tab) => tab.id);
+      if (ids.length > 0) {
+        for (const zone of CONTEXT_ZONES) {
+          const raw = (candidate.layouts as Record<string, unknown>)[zone];
+          if (raw === undefined || raw === null) continue;
+          const layout: PanelLayout = migrate(raw, ids);
+          layouts[zone] = layout;
+        }
+      }
+    }
     const touchedAt = typeof candidate.touchedAt === 'number' && Number.isFinite(candidate.touchedAt)
       ? candidate.touchedAt
       : Date.now();
@@ -335,6 +357,7 @@ export const sanitizeContextPanelByDirectory = (
       tabs: clampedTabs,
       activeTabId: resolvedTabId,
       zones,
+      ...(Object.keys(layouts).length > 0 ? { layouts } : {}),
       touchedAt,
     };
   }
