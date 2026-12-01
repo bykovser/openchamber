@@ -40,5 +40,13 @@ export const TiledPanes: React.FC<TiledPanesProps> = ({ layout, onResize, render
     );
   }, [onResize, renderLeaf]);
 
-  return <div className="relative h-full min-h-0 w-full">{renderNode(layout.root, [])}</div>;
+  const cssVars = {
+    '--separator-border': 'transparent',
+    '--focus-border': 'var(--primary-base)',
+    '--sash-hover-size': '2px',
+  } as React.CSSProperties;
+
+  return (
+    <div className="relative h-full min-h-0 w-full" style={cssVars}>{renderNode(layout.root, [])}</div>
+  );
 };

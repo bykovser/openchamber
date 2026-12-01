@@ -614,6 +614,16 @@ button:enabled:hover > .oc-action-disc:not([data-idle]) {
     inset 0 0 0 0.5px var(--oc-elevation-ring);
 }
 
+/* A tiled pane is its own card inside a tray: no lit top line, and focus is
+   the card's own hairline rather than an extra square ring. */
+.oc-panel-edge[data-pane-card]::after {
+  box-shadow: inset 0 0 0 0.5px var(--oc-elevation-ring);
+}
+
+.oc-panel-edge[data-pane-card][data-focused="true"] {
+  --oc-elevation-ring: var(--primary-base);
+}
+
 /* The work status card opened over the chat is a dropdown, and takes the
    floating level; its own floating edge replaces the hairline. */
 .oc-panel-edge[data-edge-floating] {

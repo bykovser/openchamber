@@ -73,6 +73,7 @@ const SessionTabItem: React.FC<{
   isPreview: boolean;
   suppressControls: boolean;
   dragData?: Record<string, unknown>;
+  fill?: boolean;
   onSelect: (tab: SessionTab) => void;
   onPin: (id: string) => void;
   onClose: (id: string) => void;
@@ -81,7 +82,7 @@ const SessionTabItem: React.FC<{
   onMenuOpenChangeComplete?: (open: boolean) => void;
   menuReturnsFocus?: () => boolean;
   children?: React.ReactNode;
-}> = ({ tab, tabNumber, isActive, isPreview, suppressControls, dragData, onSelect, onPin, onClose, renderMenu, closeOtherTabs, onMenuOpenChangeComplete, menuReturnsFocus, children }) => {
+}> = ({ tab, tabNumber, isActive, isPreview, suppressControls, dragData, fill = false, onSelect, onPin, onClose, renderMenu, closeOtherTabs, onMenuOpenChangeComplete, menuReturnsFocus, children }) => {
   const { t } = useI18n();
   const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
   const tabPrefix = getEffectiveShortcutPrefix('switch_session_tab', shortcutOverrides);
@@ -130,7 +131,11 @@ const SessionTabItem: React.FC<{
     <div
       ref={setNodeRef}
       style={{ transform: DndCSS.Translate.toString(transform), transition }}
-      className={cn('app-region-no-drag session-tab-slot flex h-7 w-44 shrink-0 touch-none', isDragging && 'z-10 opacity-60')}
+      className={cn(
+        'app-region-no-drag session-tab-slot flex h-7 shrink-0 touch-none',
+        fill ? 'min-w-0 flex-1' : 'w-44',
+        isDragging && 'z-10 opacity-60',
+      )}
       data-active={isActive ? 'true' : 'false'}
       {...(isActive ? { 'data-active-session-tab': true } : {})}
       {...attributes}
@@ -266,6 +271,8 @@ export const SessionTabsStrip: React.FC<{
   /** Pane group id: makes the strip share the enclosing PaneDragProvider dnd context. */
   groupIdOverride?: string;
   showNewSessionButton?: boolean;
+  /** A lone tab takes the whole strip instead of a fixed 176px chip. */
+  singleTabStretch?: boolean;
   children: React.ReactNode;
 }> = ({
   renderMenu,
@@ -278,6 +285,7 @@ export const SessionTabsStrip: React.FC<{
   onReorderTabs,
   groupIdOverride,
   showNewSessionButton = true,
+  singleTabStretch = false,
   children,
 }) => {
   const { t, direction } = useI18n();
@@ -455,6 +463,7 @@ export const SessionTabsStrip: React.FC<{
         : undefined;
 
   const tabIdsInOrder = React.useMemo(() => tabs.map((tab) => tab.id), [tabs]);
+  const fillSingle = singleTabStretch && tabs.length === 1;
 
   const showPendingTab = !scoped && Boolean(currentSessionId) && !tabs.some((tab) => tab.id === currentSessionId);
 
@@ -464,7 +473,10 @@ export const SessionTabsStrip: React.FC<{
         ref={scrollRef}
         onScroll={updateEdges}
         onWheel={scrollTabsWithWheel}
-        className="session-tabs-scroll flex min-w-0 flex-initial items-center gap-1.5 overflow-x-auto overscroll-x-contain"
+        className={cn(
+          'session-tabs-scroll flex min-w-0 items-center gap-1.5 overflow-x-auto overscroll-x-contain',
+          fillSingle ? 'flex-1' : 'flex-initial',
+        )}
         style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
         data-tabs-overflow={edges.left || edges.right ? '' : undefined}
       >
@@ -479,6 +491,7 @@ export const SessionTabsStrip: React.FC<{
                   isActive={tab.id === activeSessionId}
                   isPreview={tab.id === previewTabId}
                   suppressControls={tab.id === activeSessionId && suppressActiveTabControls}
+                  fill={fillSingle}
                   dragData={scoped && groupIdOverride
                     ? { type: 'tab', groupId: groupIdOverride, tileId: tab.id, index }
                     : undefined}

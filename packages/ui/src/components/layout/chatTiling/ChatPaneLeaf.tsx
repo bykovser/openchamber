@@ -59,47 +59,55 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
       data-chat-pane={group.id}
       data-region-focused={isFocused ? 'true' : undefined}
       role="group"
-      className={cn(
-        'relative flex h-full min-h-0 flex-col bg-background',
-        isFocused && 'ring-1 ring-inset ring-[var(--primary-base)]/40',
-      )}
+      className="relative h-full min-h-0 p-1"
       onPointerDownCapture={onFocus}
     >
-      <header ref={setStripDropRef} className="flex h-10 shrink-0 items-stretch border-b border-border">
-        <SessionTabsStrip
-          tabIdsOverride={tabs.map((tab) => tab.id)}
-          activeSessionIdOverride={group.activeTileId}
-          onSelectSession={onSelect}
-          onReorderTabs={onReorder}
-          groupIdOverride={group.id}
-          renderMenu={renderMenu}
-          showNewSessionButton={isFocused}
-        >
-          {null}
-        </SessionTabsStrip>
-      </header>
       <div
-        className="relative min-h-0 flex-1 overflow-hidden"
-        data-context-group-body={group.id}
+        data-pane-card=""
+        data-focused={isFocused ? 'true' : undefined}
+        className="flex h-full min-h-0 flex-col overflow-hidden rounded-[10px] oc-panel-edge bg-background"
       >
-        {tabs.map(({ id, session }) => {
-          const directory = resolveGlobalSessionDirectory(session);
-          const active = id === group.activeTileId;
-          return (
-            <div
-              key={id}
-              className={cn('absolute inset-0', !active && 'invisible pointer-events-none')}
-            >
-              <ChatView
-                pinnedSession={{ sessionId: id, directory }}
-                active={activePanel && active}
-              />
-            </div>
-          );
-        })}
-        {showAnchors ? (
-          <SplitAnchors active={dropHere ?? (dockAnchor === 'strip' ? null : dockAnchor)} />
-        ) : null}
+        <header ref={setStripDropRef} className="flex h-10 shrink-0 items-stretch border-b border-border">
+          <SessionTabsStrip
+            tabIdsOverride={tabs.map((tab) => tab.id)}
+            activeSessionIdOverride={group.activeTileId}
+            onSelectSession={onSelect}
+            onReorderTabs={onReorder}
+            groupIdOverride={group.id}
+            renderMenu={renderMenu}
+            showNewSessionButton={isFocused}
+            singleTabStretch
+          >
+            {null}
+          </SessionTabsStrip>
+          <div
+            data-chat-turn-stats-slot=""
+            className="me-1.5 flex shrink-0 items-center overflow-hidden whitespace-nowrap typography-micro text-muted-foreground empty:hidden"
+          />
+        </header>
+        <div
+          className="relative min-h-0 flex-1 overflow-hidden"
+          data-context-group-body={group.id}
+        >
+          {tabs.map(({ id, session }) => {
+            const directory = resolveGlobalSessionDirectory(session);
+            const active = id === group.activeTileId;
+            return (
+              <div
+                key={id}
+                className={cn('absolute inset-0', !active && 'invisible pointer-events-none')}
+              >
+                <ChatView
+                  pinnedSession={{ sessionId: id, directory }}
+                  active={activePanel && active}
+                />
+              </div>
+            );
+          })}
+          {showAnchors ? (
+            <SplitAnchors active={dropHere ?? (dockAnchor === 'strip' ? null : dockAnchor)} />
+          ) : null}
+        </div>
       </div>
     </div>
   );
