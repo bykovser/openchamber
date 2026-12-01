@@ -811,7 +811,7 @@ export const Header: React.FC = () => {
             ) : null}
           </div>
           </>
-        ) : (isVSCode || !sessionTabsEnabled || chatPanesSplit) ? (
+        ) : chatPanesSplit ? null : (isVSCode || !sessionTabsEnabled) ? (
           <div className="app-region-no-drag me-3 flex min-w-0 max-w-full items-center gap-0.5 py-0.5 -my-0.5 text-start">
             {isCurrentSessionAiRenaming ? <Icon name="loader-4" className="me-1 size-3 shrink-0 animate-spin text-primary" aria-label={t('sessions.aiRename.generating')} /> : null}
             {!isSidebarOpen ? (
