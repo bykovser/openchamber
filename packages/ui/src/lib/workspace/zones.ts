@@ -99,15 +99,15 @@ export const showsFileTreeOnly = (panel: ZonedPanel<SizedTab>, tab: SizedTab, si
   return !editorShown;
 };
 
+// A side zone keeps one width whatever tab is active; the tree column inside
+// the file tab resizes on its own and no longer drives the whole panel.
 export const sideZoneWidth = (
-  panel: ZonedPanel<SizedTab>,
-  tab: SizedTab,
+  _panel: ZonedPanel<SizedTab>,
+  _tab: SizedTab,
   side: Exclude<ContextZone, 'bottom'>,
   sizing: SideZoneSizing,
 ): number => (
-  showsFileTreeOnly(panel, tab, sizing)
-    ? sizing.contextEditorTreeWidth
-    : sizing.contextZoneSizes[side] ?? CONTEXT_ZONE_DEFAULT_WIDTH
+  sizing.contextZoneSizes[side] ?? CONTEXT_ZONE_DEFAULT_WIDTH
 );
 
 export const shownContextModes = (panel: ZonedPanel | undefined, placement: ContextZonePlacement): Set<ContextPanelMode> => {

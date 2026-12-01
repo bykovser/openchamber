@@ -33,7 +33,7 @@ import {
   resolveActiveContextPanelTabID,
   migrateLegacyContextTabId,
 } from './contextTabs';
-import { migrate, type PanelLayout } from '@/lib/workspace/tiling/splitTree';
+import { leaves, migrate, type PanelLayout } from '@/lib/workspace/tiling/splitTree';
 import { renameZoneLayoutTabs, syncZoneLayouts, type ZoneLayouts } from '@/lib/workspace/tiling/zoneLayouts';
 
 const persistedPixelsSchema = z.number().finite().optional().catch(undefined);
@@ -135,11 +135,42 @@ export const upsertContextPanelTab = (
   }), placement), placement);
 };
 
+const mostRecentlyTouched = (tabs: readonly ContextPanelTab[]): ContextPanelTab | null =>
+  tabs.length > 0 ? tabs.reduce((best, tab) => (tab.touchedAt >= best.touchedAt ? tab : best)) : null;
+
+// Tiled panes keep the zone alive as long as one tab is left in it, so closing
+// the active tab picks a neighbour instead of collapsing the whole side panel:
+// its own pane first, then the same surface, then anything the zone still has.
+const nextZoneTabAfterClose = (
+  remainingTabs: readonly ContextPanelTab[],
+  placement: ContextZonePlacement,
+  zone: ContextZone,
+  layout: PanelLayout | undefined,
+  closedActiveTabId: string | null,
+  closedActiveMode: ContextPanelMode | null,
+): ContextPanelTab | null => {
+  const zoneTabs = remainingTabs.filter((tab) => zoneOfMode(placement, tab.mode) === zone);
+  if (zoneTabs.length === 0) return null;
+
+  const paneTileIds = closedActiveTabId && layout
+    ? leaves(layout.root).find((leaf) => leaf.tileIds.includes(closedActiveTabId))?.tileIds
+    : undefined;
+  const samePaneTab = mostRecentlyTouched(
+    paneTileIds ? zoneTabs.filter((tab) => paneTileIds.includes(tab.id)) : [],
+  );
+  if (samePaneTab) return samePaneTab;
+
+  const sameModeTab = mostRecentlyTouched(closedActiveMode ? zoneTabs.filter((tab) => tab.mode === closedActiveMode) : []);
+  return sameModeTab ?? mostRecentlyTouched(zoneTabs);
+};
+
 export const closeContextPanelTabs = (
   current: ContextPanelDirectoryState,
   tabIds: readonly string[],
   placement: ContextZonePlacement,
+  options?: { keepZoneOpen?: boolean },
 ): ContextPanelDirectoryState => {
+  const keepZoneOpen = options?.keepZoneOpen === true;
   const closed = new Set(tabIds);
   const closedTabs = current.tabs.filter((tab) => closed.has(tab.id));
   let nextTabs = current.tabs.filter((tab) => !closed.has(tab.id));
@@ -150,20 +181,33 @@ export const closeContextPanelTabs = (
   const views: Partial<Record<ContextZone, Partial<ContextZoneView>>> = {};
   for (const zone of CONTEXT_ZONES) {
     const view = getZoneView(current, zone);
-    const activeClosed = view.activeTabId ? closed.has(view.activeTabId) : false;
-    if (!activeClosed) continue;
+    const closedActiveTabId = view.activeTabId && closed.has(view.activeTabId) ? view.activeTabId : null;
+    if (!closedActiveTabId) continue;
 
-    const activeMode = closedTabs.find((tab) => tab.id === view.activeTabId)?.mode ?? null;
+    const activeMode = closedTabs.find((tab) => tab.id === closedActiveTabId)?.mode ?? null;
     const sameModeTabs = activeMode ? nextTabs.filter((tab) => tab.mode === activeMode) : [];
-    const nextSameModeTab = sameModeTabs.length > 0
-      ? sameModeTabs.reduce((best, tab) => (tab.touchedAt >= best.touchedAt ? tab : best))
-      : null;
+    const nextSameModeTab = mostRecentlyTouched(sameModeTabs);
 
     if (activeMode === 'file' && !nextSameModeTab && closedTabs.some((tab) => tab.mode === 'file' && tab.targetPath)) {
       const placeholder = createContextPanelTab({ mode: 'file' });
       nextTabs = [...nextTabs, placeholder];
       views[zone] = { activeTabId: placeholder.id };
       continue;
+    }
+
+    if (keepZoneOpen) {
+      const nextZoneTab = nextZoneTabAfterClose(
+        nextTabs,
+        placement,
+        zone,
+        current.layouts?.[zone],
+        closedActiveTabId,
+        activeMode,
+      );
+      if (nextZoneTab) {
+        views[zone] = { activeTabId: nextZoneTab.id };
+        continue;
+      }
     }
 
     views[zone] = nextSameModeTab

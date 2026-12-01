@@ -31,11 +31,8 @@ import { contextSessionMenuSlots, type SessionMenuSlots } from '@/components/ses
 import { Icon } from '@/components/icon/Icon';
 import { cn } from '@/lib/utils';
 import { isRightToLeft, useI18n } from '@/lib/i18n';
-import { GLOBAL_SESSION_TAB_SCOPE, useSessionTabsStore } from '@/stores/useSessionTabsStore';
-import { useProjectsStore } from '@/stores/useProjectsStore';
+import { useSessionTabsStore } from '@/stores/useSessionTabsStore';
 import { useUIStore } from '@/stores/useUIStore';
-import { getRuntimeKey } from '@/lib/runtime-switch';
-import { sessionTabChatsScope, sessionTabScopeFor, sessionTabSeedFor } from '@/lib/sessionTabScope';
 import { activateSessionTabByIndex, closeSessionTabAndActivateNeighbour } from '@/lib/sessionTabs';
 import { registerCloseTabTarget } from '@/lib/closeTabTarget';
 import { isDesktopShell, isVSCodeRuntime } from '@/lib/desktop';
@@ -48,7 +45,7 @@ import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useSessionMarkedUnread, useSessionUnread } from '@/sync/session-unread';
 import { isLeadSession } from '@/lib/sessionLead';
 import { useIsSessionAiRenamePending } from '@/sync/use-session-ai-rename';
-import { useMultiRunMemberIds } from '@/lib/multirun/useMultiRuns';
+import { useSessionTabScope } from '@/lib/sessionTabs/useSessionTabScope';
 import { SessionProjectIcon } from './SessionProjectIcon';
 import { useSessionDockDrag } from '@/lib/chatDock/useSessionDockDrag';
 import { SESSION_TAB_EDGE_FADE_PX, sessionTabRevealDelta } from './sessionTabReveal';
@@ -274,6 +271,7 @@ export const SessionTabsStrip: React.FC<{
   tabIdsOverride?: readonly string[];
   activeSessionIdOverride?: string;
   onSelectSession?: (sessionId: string) => void;
+  onCloseSession?: (sessionId: string) => void;
   onReorderTabs?: (activeId: string, overId: string) => void;
   /** Pane group id: makes the strip share the enclosing PaneDragProvider dnd context. */
   groupIdOverride?: string;
@@ -293,6 +291,7 @@ export const SessionTabsStrip: React.FC<{
   tabIdsOverride,
   activeSessionIdOverride,
   onSelectSession,
+  onCloseSession,
   onReorderTabs,
   groupIdOverride,
   showNewSessionButton = true,
@@ -308,7 +307,6 @@ export const SessionTabsStrip: React.FC<{
   const globalTabIds = useSessionTabsStore((state) => state.tabIds);
   const tabIds = tabIdsOverride ?? globalTabIds;
   const previewTabId = useSessionTabsStore((state) => state.previewTabId);
-  const ensureTab = useSessionTabsStore((state) => state.ensureTab);
   const pinTab = useSessionTabsStore((state) => state.pinTab);
   const closeOtherTabs = useSessionTabsStore((state) => state.closeOtherTabs);
   const reorderTabs = useSessionTabsStore((state) => state.reorderTabs);
@@ -318,40 +316,12 @@ export const SessionTabsStrip: React.FC<{
   const setCurrentSession = useSessionUIStore((state) => state.setCurrentSession);
   const activeSessions = useGlobalSessionsStore((state) => state.activeSessions);
 
-  const perWorkspace = useUIStore((state) => state.sessionTabsPerWorkspace);
-  const enterScope = useSessionTabsStore((state) => state.enterScope);
-  const sessionsLoaded = useGlobalSessionsStore((state) => state.hasLoaded);
-  const currentSessionDirectory = useSessionUIStore((state) => state.currentSessionDirectory);
   const draftOpen = useSessionUIStore((state) => state.newSessionDraft.open);
   const workDraftId = useSessionUIStore((state) => state.newSessionDraft.workDraftId ?? null);
-  const draftIsChat = useSessionUIStore((state) => state.newSessionDraft.target === 'chat');
-  const draftDirectory = useSessionUIStore((state) => state.newSessionDraft.directoryOverride);
-  const draftProjectId = useSessionUIStore((state) => state.newSessionDraft.selectedProjectId ?? null);
-  const draftProjectPath = useProjectsStore((state) => {
-    const projectId = draftProjectId ?? state.activeProjectId;
-    return state.projects.find((project) => project.id === projectId)?.path ?? null;
-  });
 
-  const currentRunMemberIds = useMultiRunMemberIds(currentSessionId);
-  React.useEffect(() => {
-    if (scoped) return;
-    if (!perWorkspace) {
-      enterScope(GLOBAL_SESSION_TAB_SCOPE, () => []);
-    } else {
-      if (!sessionsLoaded) return;
-      const runtimeKey = getRuntimeKey();
-      const chatDraft = !currentSessionId && draftOpen && draftIsChat;
-      const directory = currentSessionId ? currentSessionDirectory : draftOpen && !draftIsChat ? draftDirectory ?? draftProjectPath : null;
-      const scope = chatDraft ? sessionTabChatsScope(runtimeKey) : sessionTabScopeFor(runtimeKey, directory);
-      if (!scope) return;
-      enterScope(scope, () => sessionTabSeedFor(
-        directory,
-        useGlobalSessionsStore.getState().activeSessions,
-        useProjectsStore.getState().projects.map((project) => project.path),
-      ));
-    }
-    if (currentSessionId) ensureTab(currentSessionId, currentRunMemberIds);
-  }, [currentRunMemberIds, currentSessionDirectory, currentSessionId, draftDirectory, draftIsChat, draftOpen, draftProjectPath, ensureTab, enterScope, perWorkspace, scoped, sessionsLoaded]);
+  // Scope and current-session bookkeeping used to live here only; the tiled chat
+  // area hides this strip and runs the same hook next to its panes.
+  useSessionTabScope(!scoped);
 
   const sessionsById = React.useMemo(() => {
     const map = new Map<string, Session>();
@@ -377,8 +347,12 @@ export const SessionTabsStrip: React.FC<{
   }, [onSelectSession, scoped, setCurrentSession]);
 
   const handleClose = React.useCallback((id: string) => {
+    if (scoped && onCloseSession) {
+      onCloseSession(id);
+      return;
+    }
     closeSessionTabAndActivateNeighbour(id);
-  }, []);
+  }, [onCloseSession, scoped]);
 
   const draftShown = scoped ? Boolean(showDraftTab) : (!currentSessionId && draftOpen);
   const draftFirstLine = useSessionDraftsStore((state) => {

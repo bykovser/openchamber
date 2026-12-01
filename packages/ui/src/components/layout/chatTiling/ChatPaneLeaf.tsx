@@ -64,12 +64,14 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
       closeNewSessionDraft();
       return;
     }
-    if (group.activeTileId) closeSessionTabAndActivateNeighbour(group.activeTileId);
-  }, [closeNewSessionDraft, draftOpen, group.activeTileId]);
+    if (group.activeTileId) closeSessionTabAndActivateNeighbour(group.activeTileId, group.tileIds);
+  }, [closeNewSessionDraft, draftOpen, group.activeTileId, group.tileIds]);
   React.useEffect(() => {
     if (!isFocused) return;
     return registerCloseTabTarget(closeActiveTab, leafRef);
   }, [closeActiveTab, isFocused]);
+
+  const tabIdList = React.useMemo(() => tabs.map((tab) => tab.id), [tabs]);
 
   return (
     <div
@@ -80,7 +82,9 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
       data-region-focused={isFocused ? 'true' : undefined}
       role="group"
       className="relative h-full min-h-0 p-1"
-      onPointerDownCapture={onFocus}
+      // Focusing a pane switches the current session, which would close the
+      // open new-session draft, so the draft keeps the focus until it is done.
+      onPointerDownCapture={draftOpen ? undefined : onFocus}
     >
       <div
         data-pane-card=""
@@ -89,9 +93,10 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
       >
         <header ref={setStripDropRef} className="flex h-10 shrink-0 items-stretch border-b border-border">
           <SessionTabsStrip
-            tabIdsOverride={tabs.map((tab) => tab.id)}
-            activeSessionIdOverride={draftOpen ? '' : group.activeTileId}
+            tabIdsOverride={tabIdList}
+            activeSessionIdOverride={showDraft ? '' : group.activeTileId}
             onSelectSession={onSelect}
+            onCloseSession={(id) => closeSessionTabAndActivateNeighbour(id, group.tileIds)}
             onReorderTabs={onReorder}
             groupIdOverride={group.id}
             renderMenu={renderMenu}

@@ -78,7 +78,8 @@ const CenterTarget: React.FC<{ active: boolean }> = ({ active }) => {
 // pointer, computed once in TileDragProvider, so nothing here competes for
 // hover and the highlight cannot oscillate.
 export const SplitAnchors: React.FC<{ active: SplitAnchor | 'center' | null }> = ({ active }) => {
-  const { t } = useI18n();
+  const { t, direction } = useI18n();
+  const isRtl = direction === 'rtl';
   const labels: Record<SplitAnchor, string> = {
     left: t('tiling.splitAnchor.left'),
     right: t('tiling.splitAnchor.right'),
@@ -88,16 +89,26 @@ export const SplitAnchors: React.FC<{ active: SplitAnchor | 'center' | null }> =
 
   return (
     <div className="pointer-events-none absolute inset-0 z-30" aria-hidden={active === null}>
-      {ANCHOR_CONFIG.map(({ anchor, zoneClassName, icon }) => (
-        <AnchorZone
-          key={anchor}
-          anchor={anchor}
-          label={labels[anchor]}
-          zoneClassName={zoneClassName}
-          icon={icon}
-          active={active === anchor}
-        />
-      ))}
+      {ANCHOR_CONFIG.map(({ anchor, zoneClassName }) => {
+        // The zones sit on logical start/end edges, but the label and arrow must
+        // name the side the user actually sees, which flips under RTL.
+        const visual = isRtl && (anchor === 'left' || anchor === 'right')
+          ? (anchor === 'left' ? 'right' : 'left')
+          : anchor;
+        const icon: IconName = visual === 'left' ? 'arrow-left'
+          : visual === 'right' ? 'arrow-right'
+            : visual === 'top' ? 'arrow-up' : 'arrow-down';
+        return (
+          <AnchorZone
+            key={anchor}
+            anchor={anchor}
+            label={labels[visual]}
+            zoneClassName={zoneClassName}
+            icon={icon}
+            active={active === anchor}
+          />
+        );
+      })}
       <CenterTarget active={active === 'center'} />
     </div>
   );

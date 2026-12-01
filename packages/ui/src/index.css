@@ -2991,9 +2991,12 @@ html[data-tile-dragging] [data-sortable-tab-id] {
 
 /* A browser pane's iframe swallows pointerup: the tab stays glued to the
    cursor and only a drop on a tab strip lands. While any pane drag runs,
-   embedded content must not take pointer events. */
-html[data-tile-dragging] iframe,
-html[data-tile-dragging] webview {
+   embedded content inside the panel hosts must not take pointer events.
+   The chat editor and terminal keep theirs. */
+html[data-tile-dragging] [data-chat-panes] iframe,
+html[data-tile-dragging] [data-chat-panes] webview,
+html[data-tile-dragging] [data-context-panel] iframe,
+html[data-tile-dragging] [data-context-panel] webview {
   pointer-events: none;
 }
 

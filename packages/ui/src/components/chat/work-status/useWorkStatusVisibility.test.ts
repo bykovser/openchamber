@@ -321,11 +321,18 @@ describe('useWorkStatusVisibility', () => {
     teardown();
   });
 
-  test('measures Files showing only its tree at the tree width', () => {
+  test('measures Files showing only its tree at the shared zone width', () => {
     panelByDirectory['/repo'] = { isOpen: true, tabs: [{ id: 'tab-1', mode: 'file', targetPath: null }], activeTabId: 'tab-1' };
-    const { result, teardown } = renderVisibility({ isMobile: false, isVSCode: false }, REQUIRED + TREE_WIDTH);
-    expect(result.visible).toBe(true);
-    teardown();
+
+    // The tree no longer narrows the panel, so the card needs the same room it
+    // needs for any other tab: the tree width alone is not enough.
+    const tight = renderVisibility({ isMobile: false, isVSCode: false }, REQUIRED + TREE_WIDTH);
+    expect(tight.result.visible).toBe(false);
+    tight.teardown();
+
+    const roomy = renderVisibility({ isMobile: false, isVSCode: false }, REQUIRED + CONTEXT_ZONE_DEFAULT_WIDTH);
+    expect(roomy.result.visible).toBe(true);
+    roomy.teardown();
   });
 
   test('yields to an expanded context panel however wide the chat area is', () => {

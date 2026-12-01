@@ -37,24 +37,13 @@ import { repositoryThread, workItem } from '@/lib/trackedItems/fromLinks';
 import { useTrackedItems } from '@/lib/trackedItems/interest';
 import type { TrackedItem, TrackedItemState } from '@/lib/trackedItems/model';
 import { trackerStateGlyph } from '@/lib/trackers/stateLook';
-import { clampContextEditorTreeWidth, isTrackerBranchTab, useUIStore, type ContextPanelMode } from '@/stores/useUIStore';
+import { isTrackerBranchTab, useUIStore, type ContextPanelMode } from '@/stores/useUIStore';
 import type { ContextPanelTab } from '@/stores/ui/types';
 import { openSession } from '@/lib/router/openSessionFromRoute';
 import { focusedGroupLeaf } from '@/lib/workspace/tiling/splitTree';
 import { resolveZoneLayout } from '@/lib/workspace/tiling/zoneLayouts';
 import { ZoneTiled } from './tiling/ZoneTiled';
 import { ZoneLeaf } from './tiling/ZoneLeaf';
-import { TileDragProvider } from './tiling/TileDragProvider';
-import { SplitAnchors } from '@/lib/workspace/tiling/SplitAnchors';
-import { useTileDragState } from '@/lib/workspace/tiling/tileDragContext';
-import { isSoleTileSourceRegion } from '@/lib/workspace/tiling/tileGroupIds';
-
-const SingleSplitAnchors: React.FC<{ groupId: string; tileIds: readonly string[] }> = ({ groupId, tileIds }) => {
-  const { activeTileId, canSplitActive, dropTarget } = useTileDragState();
-  if (activeTileId === null || !canSplitActive) return null;
-  if (isSoleTileSourceRegion(tileIds, activeTileId)) return null;
-  return <SplitAnchors active={dropTarget?.groupId === groupId ? dropTarget.target : null} />;
-};
 import { useContextZoneCloseAction } from './useContextZoneCloseAction';
 import { useGitStatus } from '@/stores/useGitStore';
 import { useChildStoreManager } from '@/sync/sync-context';
@@ -78,7 +67,7 @@ import { changeRequestCopy } from '@/lib/source-control/changeRequestCopy';
 import { useChangeRequestTerm } from '@/lib/source-control/providers/registry';
 import { ContextPanelHeaderSlotProvider } from './contextPanelHeaderSlot';
 import { CLOSED_ZONE_VIEW, CONTEXT_ZONE_DEFAULT_WIDTH, getZoneView, isZoneShown, resolveZoneActiveTab, sideZoneWidth, zoneOfMode, type ContextZone } from '@/lib/workspace/zones';
-import { registerCloseTabTarget } from '@/lib/closeTabTarget';
+import { registerCloseTabTarget, registerNewTabTarget } from '@/lib/closeTabTarget';
 import { useClosingZoneTab } from './useClosingZoneTab';
 import { ZoneMoveMenuItems } from './ZoneMoveMenuItems';
 import { beginZoneDrag, cancelZoneDrag, finishZoneDrag, startZoneDragGesture, updateZoneDrag } from './zoneDrag';
@@ -409,8 +398,6 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const reorderContextPanelTabs = useUIStore((state) => state.reorderContextPanelTabs);
   const closeContextZonePane = useUIStore((state) => state.closeContextZonePane);
   const contextEditorTreeVisible = useUIStore((state) => state.contextEditorTreeVisible);
-  const contextEditorTreeWidth = useUIStore((state) => state.contextEditorTreeWidth);
-  const setContextEditorTreeWidth = useUIStore((state) => state.setContextEditorTreeWidth);
   const toggleContextEditorTree = useUIStore((state) => state.toggleContextEditorTree);
   const contextEditorVisible = useUIStore((state) => state.contextEditorVisible);
   const toggleContextEditor = useUIStore((state) => state.toggleContextEditor);
@@ -438,7 +425,9 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
     () => resolveZoneLayout(panelState, placement, zone),
     [panelState, placement, zone],
   );
-  const isTiled = contextPanelTilingEnabled && zoneLayout?.root.kind === 'split';
+  // Tiling renders panes for both shapes: a split and the single group it
+  // collapses to, so every pane owns its own X instead of the zone-wide one.
+  const isTiled = contextPanelTilingEnabled && Boolean(zoneLayout);
   const layoutActiveTabId = contextPanelTilingEnabled && zoneLayout ? focusedGroupLeaf(zoneLayout)?.activeTileId ?? null : null;
   const storedActiveTab = panelState
     ? (layoutActiveTabId ? tabs.find((tab) => tab.id === layoutActiveTabId) ?? resolveZoneActiveTab(panelState, placement, zone) : resolveZoneActiveTab(panelState, placement, zone))
@@ -458,11 +447,12 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const isTreeOnly = !isVertical && activeTab?.mode === 'file' && !showsEditor;
   const isExpanded = Boolean(isOpen && zoneView.expanded && !isTreeOnly && !variant);
   const manualSize = useUIStore((state) => state.contextZoneSizes[zone]);
-  const desiredSize = isTreeOnly
-    ? contextEditorTreeWidth
-    : isVertical
-      ? clampHeight(manualSize ?? CONTEXT_PANEL_DEFAULT_HEIGHT, Number.POSITIVE_INFINITY)
-      : clampWidth(manualSize ?? CONTEXT_ZONE_DEFAULT_WIDTH, Number.POSITIVE_INFINITY);
+  // One width per side zone, whatever tab is active. The file tree used to size
+  // the whole panel and switching tabs kept resizing it; now only the tree
+  // column inside the panel follows its own width.
+  const desiredSize = isVertical
+    ? clampHeight(manualSize ?? CONTEXT_PANEL_DEFAULT_HEIGHT, Number.POSITIVE_INFINITY)
+    : clampWidth(manualSize ?? CONTEXT_ZONE_DEFAULT_WIDTH, Number.POSITIVE_INFINITY);
   const clampSize = React.useCallback((next: number, available: number | null) => (
     isVertical ? clampHeight(next, maxPanelHeight(available)) : clampWidth(next, maxPanelWidth(available))
   ), [isVertical]);
@@ -495,18 +485,16 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const isOpenRef = React.useRef(isOpen);
   isOpenRef.current = isOpen;
   const areaDecidesRef = React.useRef<(measured: number) => boolean>(() => false);
-  areaDecidesRef.current = (measured) => isExpanded || (!isTreeOnly && measured - otherSideRef.current - chatMinimum < desiredSize);
+  areaDecidesRef.current = (measured) => isExpanded || (measured - otherSideRef.current - chatMinimum < desiredSize);
   const applyAreaSize = React.useCallback(() => {
     let measured = measuredAreaSizeRef.current;
     if (measured !== null && !isVertical && isOpenRef.current) measured += sidebarPendingWidth();
     setMeasuredArea(measured !== null && areaDecidesRef.current(measured) ? measured : null);
   }, [isVertical]);
   const areaSize = measuredArea !== null ? measuredArea - otherSideReserved : null;
-  const size = isTreeOnly
-    ? desiredSize
-    : isExpanded && areaSize !== null
-      ? (isVertical ? Math.max(CONTEXT_PANEL_MIN_HEIGHT, areaSize - expandedChatSize) : Math.max(CONTEXT_PANEL_MIN_WIDTH, areaSize - expandedChatSize))
-      : clampSize(desiredSize, areaSize);
+  const size = isExpanded && areaSize !== null
+    ? (isVertical ? Math.max(CONTEXT_PANEL_MIN_HEIGHT, areaSize - expandedChatSize) : Math.max(CONTEXT_PANEL_MIN_WIDTH, areaSize - expandedChatSize))
+    : clampSize(desiredSize, areaSize);
   const showsChatTabs = isOpen && (activeTab?.mode === 'chat' || isTiled || (contextPanelTilingEnabled && zoneTabs.length > 1));
   const chatSessionIDs = React.useMemo(() => {
     const ids: string[] = [];
@@ -608,9 +596,9 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
 
   const clampSizeForDrag = React.useCallback((nextSize: number) => {
     const available = resizeAvailableSizeRef.current;
-    const clamped = isTreeOnly ? clampContextEditorTreeWidth(nextSize) : clampSize(nextSize, available);
+    const clamped = clampSize(nextSize, available);
     return available === null ? clamped : Math.min(clamped, Math.max(1, available));
-  }, [clampSize, isTreeOnly]);
+  }, [clampSize]);
 
   const handleResizeStart = React.useCallback((event: React.PointerEvent) => {
     if (!isOpen || !directoryKey) {
@@ -658,9 +646,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
     sizeFromDragRef.current = true;
     dragShieldRef.current?.remove();
     dragShieldRef.current = null;
-    if (isTreeOnly) {
-      setContextEditorTreeWidth(finalSize);
-    } else if (isExpanded) {
+    if (isExpanded) {
       if (available !== null) setContextZoneExpandedChatSize(zone, available - finalSize);
     } else {
       setContextZoneSize(zone, finalSize);
@@ -669,7 +655,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
     activeResizePointerIDRef.current = null;
     releaseResizeHoldRef.current?.();
     releaseResizeHoldRef.current = null;
-  }, [clampSizeForDrag, isExpanded, isTreeOnly, isVertical, setContextEditorTreeWidth, setContextZoneExpandedChatSize, setContextZoneSize, size, writeDragSize, zone]);
+  }, [clampSizeForDrag, isExpanded, isVertical, setContextZoneExpandedChatSize, setContextZoneSize, size, writeDragSize, zone]);
 
   React.useEffect(() => {
     if (!isResizing) {
@@ -726,15 +712,19 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
 
   const { label: closeButtonLabel, onClose: handleClose } = useContextZoneCloseAction(directoryKey, zone, panelState, placement, getModeLabel, tabT);
 
-  // The X sits on the focused pane. Tiled, it closes that pane (its tabs move
-  // to the neighbour); otherwise it keeps closing the whole zone.
-  const handleCloseAction = React.useCallback(() => {
-    if (isTiled && zoneLayout && directoryKey) {
-      closeContextZonePane(directoryKey, zone, zoneLayout.focusedGroupId);
+  // A tiled pane closes itself: with a neighbour its tabs move over, alone it
+  // takes the whole zone down, exactly like the zone X used to.
+  const handleClosePane = React.useCallback((groupId: string) => {
+    if (!directoryKey || !zoneLayout) {
+      handleClose();
       return;
     }
-    handleClose();
-  }, [closeContextZonePane, directoryKey, handleClose, isTiled, zone, zoneLayout]);
+    if (zoneLayout.root.kind === 'group') {
+      handleClose();
+      return;
+    }
+    closeContextZonePane(directoryKey, zone, groupId);
+  }, [closeContextZonePane, directoryKey, handleClose, zone, zoneLayout]);
 
   const handleToggleExpanded = React.useCallback(() => {
     if (!directoryKey) {
@@ -772,7 +762,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
         title: tabPathLabel ? `${rawLabel}: ${tabPathLabel}` : rawLabel,
         closeLabel: t('contextPanel.tab.closeTabAria', { label }),
         closeShortcut: tab.id === activeID && isDesktopShell() ? formatShortcutForDisplay('mod+w', '') : undefined,
-        closable: !branchTab,
+        closable: true,
         preview: tab.preview,
       };
     });
@@ -828,13 +818,20 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const isFileTabActive = activeTab?.mode === 'file';
 
   const editorClosesTab = isFileTabActive && Boolean(activeTab?.targetPath) && showsEditor;
-  const shortcutClosableTabId = isOpen && activeTab && isMultiInstanceMode && !editorClosesTab && !isTrackerBranchTab(activeTab)
+  const shortcutClosableTabId = isOpen && activeTab && !editorClosesTab
     ? activeTab.id
     : null;
   React.useEffect(() => {
     if (!directoryKey || !shortcutClosableTabId) return;
     return registerCloseTabTarget(() => closeContextPanelTab(directoryKey, shortcutClosableTabId), panelRef);
   }, [closeContextPanelTab, directoryKey, shortcutClosableTabId]);
+
+  // With the pointer in this panel, the new-tab shortcut opens another browser
+  // tab here instead of a chat session.
+  React.useEffect(() => {
+    if (!directoryKey || !isOpen) return;
+    return registerNewTabTarget(() => openNewContextBrowserTab(directoryKey), panelRef);
+  }, [directoryKey, isOpen, openNewContextBrowserTab]);
 
   const closeContextPanelTabs = useUIStore((state) => state.closeContextPanelTabs);
   const renderTabContextMenu = React.useCallback(
@@ -1027,14 +1024,16 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
         );
       }) : null}
       <ContextZoneWindowButtons expandable={!isTreeOnly && !variant} expanded={isExpanded} onToggleExpanded={handleToggleExpanded} />
-      {isTiled ? null : (
+      {/* Tiled panes carry their own X, so the strip never shows a zone-wide one:
+          a single-pane tile layout would otherwise hide the close behind it. */}
+      {contextPanelTilingEnabled && zoneLayout ? null : (
         <Tooltip>
         <TooltipTrigger asChild>
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          onClick={handleCloseAction}
+          onClick={handleClose}
           className="h-7 w-7 p-0"
           aria-label={closeButtonLabel}
         >
@@ -1228,9 +1227,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
                   isFocused={focused}
                   inline={isInlineTab(leafActiveTab)}
                   zoneActions={focused ? zoneActions : undefined}
-                  onClosePane={() => {
-                    if (directoryKey) closeContextZonePane(directoryKey, zone, group.id);
-                  }}
+                  onClosePane={() => handleClosePane(group.id)}
                   closePaneLabel={closeButtonLabel}
                   onSelect={(tabID) => {
                     if (directoryKey) setActiveContextPanelTab(directoryKey, tabID);
@@ -1254,18 +1251,6 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
             }}
           />
         </div>
-      ) : contextPanelTilingEnabled && zoneLayout?.root.kind === 'group' ? (
-        <TileDragProvider directoryKey={directoryKey} zone={zone} tabsById={tabsById}>
-          {header}
-          <div
-            ref={registerBody}
-            className="relative min-h-0 flex-1 overflow-hidden"
-            data-context-group-body={zoneLayout.root.id}
-          >
-            {activeTab ? renderInline(activeTab, headerSlotEl) : null}
-            <SingleSplitAnchors groupId={zoneLayout.root.id} tileIds={zoneLayout.root.tileIds} />
-          </div>
-        </TileDragProvider>
       ) : (
         <>
           {header}

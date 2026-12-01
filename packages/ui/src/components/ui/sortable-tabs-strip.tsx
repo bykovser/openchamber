@@ -121,7 +121,7 @@ const SortableTabWrapper: React.FC<TabWrapperProps> = ({ id, children, className
         transform: DndCSS.Translate.toString(transform),
         transition,
       }}
-      className={cn('h-full rounded-md touch-none select-none', className, isDragging && 'opacity-50')}
+      className={cn('h-full rounded-md select-none', className, isDragging && 'opacity-50')}
       {...attributes}
       {...listeners}
     >
@@ -707,7 +707,8 @@ export const SortableTabsStrip: React.FC<SortableTabsStripProps> = ({
             <Wrapper
               key={item.id}
               id={item.id}
-              className={wrapperClassName}
+              // Shared strips dock by pointer, so they must not also pan on touch.
+              className={isShared ? cn(wrapperClassName, 'touch-none') : wrapperClassName}
               data={isShared ? { type: 'tab', groupId, tileId: item.id, index } : undefined}
             >
               {tabMenuItems ? (

@@ -510,7 +510,7 @@ export const ContextSurfacePanes: React.FC = () => {
             </div>
           ) : null}
           {spacePreparing ? null : (
-            <EditorTreeColumn visible={contextEditorTreeVisible} fill={!showsEditor} stretch={fileZone.zone === 'bottom'} side={fileTreeSide}>
+            <EditorTreeColumn visible={contextEditorTreeVisible} fill={!showsEditor} stretch={fileZone.zone === 'bottom' || !showsEditor} side={fileTreeSide}>
               <SidebarFilesTree visible={contextEditorTreeVisible && fileZone.isOpen && isFileTabActive} />
             </EditorTreeColumn>
           )}

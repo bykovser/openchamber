@@ -16,6 +16,7 @@ import { useI18n } from '@/lib/i18n';
 import { addSelectionToChat } from '@/lib/addSelectionToChat';
 import { navigateSessionHistory } from '@/lib/sessionNavigationHistory';
 import { canUseElectronDesktopIPC, invokeDesktop } from '@/lib/desktop';
+import { openTabInActiveArea } from '@/lib/closeTabTarget';
 import { getNativeMenuShortcutCombos } from '@/lib/shortcuts';
 
 const getActiveElementSelectedText = (): string => {
@@ -190,6 +191,8 @@ export const useMenuActions = (
 
         case 'new-session':
                 setSessionSwitcherOpen(false);
+          // A context panel under the pointer opens another browser tab there.
+          if (openTabInActiveArea()) break;
           {
             const sessionState = useSessionUIStore.getState();
             const directory = useDirectoryStore.getState().currentDirectory;

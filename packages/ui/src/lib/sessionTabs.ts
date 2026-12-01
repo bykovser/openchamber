@@ -37,7 +37,7 @@ export const activateAdjacentSessionTab = (delta: -1 | 1): boolean => {
   return true;
 };
 
-export const closeSessionTabAndActivateNeighbour = (sessionId: string): void => {
+export const closeSessionTabAndActivateNeighbour = (sessionId: string, paneOrder?: readonly string[]): void => {
   const { tabIds, closeTab } = useSessionTabsStore.getState();
   if (!tabIds.includes(sessionId)) return;
 
@@ -46,7 +46,9 @@ export const closeSessionTabAndActivateNeighbour = (sessionId: string): void => 
     const sessionsById = new Map(
       useGlobalSessionsStore.getState().activeSessions.map((session) => [session.id, session] as const),
     );
-    const renderable = tabIds.filter((id) => sessionsById.has(id));
+    // A pane keeps its own tab order, so the neighbour should come from there.
+    const order = paneOrder?.includes(sessionId) ? paneOrder : tabIds;
+    const renderable = order.filter((id) => sessionsById.has(id));
     const index = renderable.indexOf(sessionId);
     const neighbourId = renderable[index + 1] ?? renderable[index - 1] ?? null;
     const neighbour = neighbourId ? sessionsById.get(neighbourId) : null;

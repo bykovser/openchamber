@@ -9,6 +9,7 @@ import { activateAdjacentSessionTab, activateSessionTabByIndex, closeSessionTabA
 import { navigateSessionHistory } from '@/lib/sessionNavigationHistory';
 import { useSelectionStore } from '@/sync/selection-store';
 import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
+import { openTabInActiveArea } from '@/lib/closeTabTarget';
 import { toggleExpandedContextZone } from '@/lib/workspace/toggleExpandedZone';
 import { useThemeSystem } from '@/contexts/useThemeSystem';
 import { useCurrentSessionActivity } from '@/hooks/useSessionActivity';
@@ -218,6 +219,8 @@ export const useKeyboardShortcuts = () => {
     },
     new_chat: () => {
       useUIStore.getState().setSessionSwitcherOpen(false);
+      // A context panel under the pointer owns the shortcut: new browser tab there.
+      if (openTabInActiveArea()) return;
       openNewSessionDraft(currentSessionId && currentDirectory
         ? { directoryOverride: currentDirectory }
         : undefined);

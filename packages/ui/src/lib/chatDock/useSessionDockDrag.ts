@@ -11,10 +11,12 @@ type PendingDrag = {
   pointerId: number;
   pointerType: string;
   started: boolean;
+  /** This row armed the shared dock store, so only this row may cancel it. */
+  begun: boolean;
   timer: number | null;
 };
 
-type PointerHandlers = { move: (event: PointerEvent) => void; up: () => void; cancel: () => void };
+type PointerHandlers = { move: (event: PointerEvent) => void; up: (event: PointerEvent) => void; cancel: () => void; key: (event: KeyboardEvent) => void };
 
 // Passive pointer tracking on top of the existing dnd-kit strips: a drag that
 // stays inside the strip keeps reordering, one that leaves it docks into a chat
@@ -38,12 +40,15 @@ export const useSessionDockDrag = (
       window.removeEventListener('pointermove', current.move);
       window.removeEventListener('pointerup', current.up);
       window.removeEventListener('pointercancel', current.cancel);
+      window.removeEventListener('blur', current.cancel);
+      window.removeEventListener('keydown', current.key);
       handlers.current = null;
     }
     const state = pending.current;
     if (state?.timer) window.clearTimeout(state.timer);
     pending.current = null;
-    if (useSessionDockStore.getState().session) useSessionDockStore.getState().cancel();
+    // Unmounting an unrelated row must not kill somebody else's drag.
+    if (state?.begun && useSessionDockStore.getState().session) useSessionDockStore.getState().cancel();
   }, []);
 
   const attach = React.useCallback(() => {
@@ -53,14 +58,22 @@ export const useSessionDockDrag = (
       const distance = Math.hypot(event.clientX - state.startX, event.clientY - state.startY);
       if (!state.started) {
         if (distance < DRAG_THRESHOLD_PX) return;
+        // A finger that moves before the hold is scrolling the list, not docking.
+        if (state.pointerType === 'touch') {
+          detach();
+          return;
+        }
         state.started = true;
+        state.begun = true;
+        if (state.timer) window.clearTimeout(state.timer);
         useSessionDockStore.getState().begin(sessionRef.current);
       }
       useSessionDockStore.getState().track({ x: event.clientX, y: event.clientY });
     };
 
-    const up = () => {
+    const up = (event: PointerEvent) => {
       const state = pending.current;
+      if (state && event.pointerId !== state.pointerId) return;
       const wasDragging = state?.started === true;
       const store = useSessionDockStore.getState();
       const session = store.session;
@@ -70,12 +83,19 @@ export const useSessionDockDrag = (
       applySessionDockDrop(session, target);
     };
 
+    // A pointerup that lands inside a frame or a native menu never reaches us;
+    // blur and Escape keep the armed overlay from sticking to the page.
     const cancel = () => detach();
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') detach();
+    };
 
-    handlers.current = { move, up, cancel };
+    handlers.current = { move, up, cancel, key };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', cancel);
+    window.addEventListener('blur', cancel);
+    window.addEventListener('keydown', key);
   }, [detach]);
 
   const onPointerDown = React.useCallback((event: React.PointerEvent) => {
@@ -90,14 +110,20 @@ export const useSessionDockDrag = (
       pointerId: event.pointerId,
       pointerType: event.pointerType,
       started: false,
+      begun: false,
       timer: null,
     };
     attach();
-    // Touch: do not turn a vertical swipe into a dock drag.
+    // Touch: the dock only arms after a hold, so a swipe keeps scrolling.
     if (event.pointerType === 'touch') {
       const state = pending.current;
       state.timer = window.setTimeout(() => {
-        if (pending.current === state) useSessionDockStore.getState().begin(sessionRef.current);
+        if (pending.current !== state) return;
+        state.timer = null;
+        state.started = true;
+        state.begun = true;
+        useSessionDockStore.getState().begin(sessionRef.current);
+        useSessionDockStore.getState().track({ x: state.startX, y: state.startY });
       }, TOUCH_HOLD_MS);
     }
   }, [attach, detach]);

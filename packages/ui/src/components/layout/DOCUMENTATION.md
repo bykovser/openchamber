@@ -129,16 +129,20 @@ zone, so their tabs keep the whole zone instead of being peeled into an empty
 pane. Chat tiles one pinned `ChatView` per tab.
 
 - `ZoneTiled` renders the tree with `allotment`; `ZoneLeaf` owns one tab strip,
-  one body host and the edge anchors. `ContextPanel` falls back to the legacy
-  single-pane header/body for a one-group tree, and wraps that fallback in the
-  same tile drag provider so the first split works from the normal header.
+  one body host, the edge anchors and the pane close button. A one-group tree
+  renders through the same path, so a tiled zone always has a pane to close and
+  never a zone-wide close button in its strip: closing the last pane takes the
+  zone down, closing one of several moves its tabs to the neighbour.
 - `zoneHosts` keys body and toolbar hosts by `${zone}:${group}`; `MovablePane`
   moves each keep-alive pane into the host of the group that owns its active
   tab. `ContextSurfacePanes` resolves the group per tab and hides a pane when
   another tab is active in that group.
 - `splitContextZoneTab`, `moveContextZoneTab` and `setContextZoneLayoutSizes`
   mutate the tree; `syncZoneLayouts` prunes tabs that closed or moved and adds
-  new tabs to the focused group. `splitTree.ts` is pure and unit-tested.
+  new tabs to the focused group. `splitTree.ts` is pure and unit-tested. With
+  tiling on, closing the active tab picks the next one from its own pane, then
+  the same surface, then anything the zone still has, and only an empty zone
+  closes; with tiling off the old per-surface rule stays.
 - The default stays one group per zone. `contextPanelTilingEnabled` (Settings →
   General → Panels) turns the split targets and the mixed zone tab strip off
   without deleting a saved layout.

@@ -4,7 +4,7 @@ import { Window } from 'happy-dom';
 const dom = new Window();
 Object.assign(globalThis, { window: dom, document: dom.document, Node: dom.Node, Event: dom.Event });
 
-const { registerCloseTabTarget } = await import('./closeTabTarget');
+const { registerCloseTabTarget, registerNewTabTarget, openTabInActiveArea } = await import('./closeTabTarget');
 
 const element = (parent: Element = document.body, zone?: string): HTMLElement => {
   const child = document.createElement('div');
@@ -75,6 +75,26 @@ describe('close tab target', () => {
     releaseSession();
 
     expect(closed).toEqual(['page', 'session']);
+  });
+
+  test('the new-tab shortcut follows the area the pointer used', () => {
+    const zone = element(document.body, 'right');
+    const chat = element();
+    const opened: string[] = [];
+    const release = registerNewTabTarget(() => opened.push('browser'), { current: zone });
+
+    // A panel that was never clicked does not own the shortcut.
+    expect(openTabInActiveArea()).toBe(false);
+
+    zone.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(openTabInActiveArea()).toBe(true);
+
+    // A click back into the chat hands the shortcut to the chat again.
+    chat.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(openTabInActiveArea()).toBe(false);
+
+    release();
+    expect(opened).toEqual(['browser']);
   });
 
   test('tells the desktop shell when a target is registered and when it is gone', async () => {

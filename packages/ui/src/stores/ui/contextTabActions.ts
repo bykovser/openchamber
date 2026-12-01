@@ -529,12 +529,9 @@ export const createContextTabActions: UIStoreSlice<
 
   closeContextPanelTabs: (directory, tabIds) => {
     const normalizedDirectory = normalizeDirectoryPath((directory || '').trim());
-    const branchTabIds = new Set((get().contextPanelByDirectory[normalizedDirectory]?.tabs ?? [])
-      .filter(isTrackerBranchTab)
-      .map((tab) => tab.id));
     const normalizedTabIds = (tabIds ?? [])
       .map((id) => (id || '').trim())
-      .filter((id) => id.length > 0 && !branchTabIds.has(id));
+      .filter((id) => id.length > 0);
     if (!normalizedDirectory || normalizedTabIds.length === 0) {
       return;
     }
@@ -551,7 +548,9 @@ export const createContextTabActions: UIStoreSlice<
         return state;
       }
 
-      const next = closeContextPanelTabs(current, normalizedTabIds, placement);
+      const next = closeContextPanelTabs(current, normalizedTabIds, placement, {
+        keepZoneOpen: state.contextPanelTilingEnabled,
+      });
       let contextZoneReturnStack = state.contextZoneReturnStack;
 
       for (const zone of CONTEXT_ZONES) {

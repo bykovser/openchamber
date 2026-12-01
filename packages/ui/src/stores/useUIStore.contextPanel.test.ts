@@ -16,7 +16,7 @@ const getTerminalTab = (directory: string) => getContextPanelTabs(directory).fin
 const originalPersistOptions = useUIStore.persist.getOptions();
 
 beforeEach(() => {
-  useUIStore.setState({ contextPanelByDirectory: {}, contextZoneReturnStack: {}, contextRailOrder: [], contextZoneSizes: {} });
+  useUIStore.setState({ contextPanelByDirectory: {}, contextZoneReturnStack: {}, contextRailOrder: [], contextZoneSizes: {}, contextPanelTilingEnabled: true });
   useTerminalStore.getState().clearAll();
 });
 
@@ -137,14 +137,15 @@ describe('useUIStore Tracker tabs', () => {
     expect(useUIStore.getState().contextPanelByDirectory['/repo'].activeTabId).toBe(trackerTabs()[1].id);
   });
 
-  test('the branch tab never closes, and closing every item leaves it', () => {
+  test('the branch tab closes like any other tab', () => {
     const store = useUIStore.getState();
     store.openTrackerItem('/repo', pull);
     store.openTrackerItem('/repo', { ...pull, url: 'https://github.com/acme/app/issues/7', key: 'github.com/acme/app#7', label: '#7' });
 
     store.closeContextPanelTabs('/repo', trackerTabs().map((tab) => tab.id));
 
-    expect(trackerTabs().map((tab) => tab.targetPath)).toEqual([null]);
+    expect(trackerTabs()).toEqual([]);
+    expect(useUIStore.getState().contextPanelByDirectory['/repo']?.isOpen).toBe(false);
   });
 
   test('an item keeps the project it is read through, unless it is the panel own', () => {
@@ -921,7 +922,8 @@ describe('useUIStore closeContextPanelTab surface stability', () => {
     expect(state?.isOpen).toBe(true);
   });
 
-  test('closing the last tab of the active surface closes the panel', () => {
+  test('closing the last tab of the active surface closes the panel when tiling is off', () => {
+    useUIStore.setState({ contextPanelTilingEnabled: false });
     useUIStore.getState().openContextPanelTab(directory, { mode: 'terminal' });
     useUIStore.getState().openContextPanelTab(directory, { mode: 'diff' });
 
@@ -933,6 +935,21 @@ describe('useUIStore closeContextPanelTab surface stability', () => {
     const state = useUIStore.getState().contextPanelByDirectory[directory];
     expect(state?.isOpen).toBe(false);
     expect(state?.tabs.map((tab) => tab.mode)).toEqual(['terminal']);
+  });
+
+  test('closing the last tab of the active surface keeps the tiled zone on its remaining tab', () => {
+    useUIStore.getState().openContextPanelTab(directory, { mode: 'terminal' });
+    useUIStore.getState().openContextPanelTab(directory, { mode: 'diff' });
+
+    const stateBefore = useUIStore.getState().contextPanelByDirectory[directory];
+    const activeTabId = stateBefore?.activeTabId;
+    if (!activeTabId) throw new Error('expected an active tab');
+    useUIStore.getState().closeContextPanelTab(directory, activeTabId);
+
+    const state = useUIStore.getState().contextPanelByDirectory[directory];
+    expect(state?.isOpen).toBe(true);
+    expect(state?.tabs.map((tab) => tab.mode)).toEqual(['terminal']);
+    expect(state?.tabs.find((tab) => tab.id === state.activeTabId)?.mode).toBe('terminal');
   });
 
   test('closing the last file tab keeps the file surface on its empty editor tab and the tree as the user left it', () => {

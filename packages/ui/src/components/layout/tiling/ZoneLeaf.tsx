@@ -101,6 +101,7 @@ export const ZoneLeaf: React.FC<ZoneLeafProps> = ({
                 groupId={group.id}
                 onDoubleClickTab={onDoubleClickTab}
                 layoutMode={items.length === 1 ? 'fit' : 'scrollable'}
+                scrollWithWheel={activeTab?.mode === 'file'}
                 variant="default"
                 tabContextMenu={tabContextMenu}
               />

@@ -6,6 +6,7 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useGlobalSessionsStore, resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { resolveChatPaneLayout } from '@/lib/workspace/chatTiling/chatPaneLayout';
+import { useSessionTabScope } from '@/lib/sessionTabs/useSessionTabScope';
 import type { PanelLayout } from '@/lib/workspace/tiling/splitTree';
 import { PaneDragProvider } from '@/lib/workspace/tiling/PaneDragProvider';
 import { SplitAnchors } from '@/lib/workspace/tiling/SplitAnchors';
@@ -92,14 +93,19 @@ const ChatPanes: React.FC<{ layout: PanelLayout; active: boolean }> = ({ layout,
 export const ChatArea: React.FC<{ active: boolean }> = ({ active }) => {
   const stored = useUIStore((state) => state.chatPaneLayout);
   const setChatPaneLayout = useUIStore((state) => state.setChatPaneLayout);
+  const sessionTabsEnabled = useUIStore((state) => state.sessionTabsEnabled);
   const tabIds = useSessionTabsStore((state) => state.tabIds);
   const currentSessionId = useSessionUIStore((state) => state.currentSessionId);
   const dockDragging = useSessionDockStore((state) => state.session !== null);
 
+  // Panes are made of tabs; without tabs a saved split has no strip to work with.
   const layout = React.useMemo(
-    () => resolveChatPaneLayout(stored, tabIds, currentSessionId),
-    [currentSessionId, stored, tabIds],
+    () => (sessionTabsEnabled ? resolveChatPaneLayout(stored, tabIds, currentSessionId) : null),
+    [currentSessionId, sessionTabsEnabled, stored, tabIds],
   );
+
+  // Split hides the header strip that normally owns scope and tab bookkeeping.
+  useSessionTabScope(layout !== null);
 
   React.useEffect(() => {
     if (!dockDragging) return;
