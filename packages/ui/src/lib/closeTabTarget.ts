@@ -5,14 +5,13 @@ type Target = {
   open?: () => void;
   area: { current: Element | null };
   usedAt: number;
-  used: boolean;
   priority: number;
 };
 
 const targets: Target[] = [];
 let clock = 0;
 let listening = false;
-let lastNode: Node | null = null;
+let lastPoint: { x: number; y: number } | null = null;
 
 const report = (): void => {
   if (!hasDesktopInvoke()) return;
@@ -25,7 +24,6 @@ const handleUse = (event: Event): void => {
   const node = event.target;
   if (!(node instanceof Node)) return;
   const hits: Array<{ target: Target; place: Element }> = [];
-  lastNode = node;
   for (const target of targets) {
     const area = target.area.current;
     const place = area ? placeOf(area) : null;
@@ -35,15 +33,57 @@ const handleUse = (event: Event): void => {
     const outer = hits.some((other) => other.place !== hit.place && hit.place.contains(other.place));
     if (!outer) {
       hit.target.usedAt = ++clock;
-      hit.target.used = true;
     }
   }
 };
 
-const latestFor = (pick: (target: Target) => boolean, requireUsed = false): Target | undefined => {
+const handleMove = (event: PointerEvent): void => {
+  lastPoint = { x: event.clientX, y: event.clientY };
+};
+
+const nodeAtCursor = (): Node | null => {
+  if (!lastPoint || typeof document.elementFromPoint !== 'function') return null;
+  const x = Math.min(Math.max(lastPoint.x, 0), Math.max(window.innerWidth - 1, 0));
+  const y = Math.min(Math.max(lastPoint.y, 0), Math.max(window.innerHeight - 1, 0));
+  return document.elementFromPoint(x, y);
+};
+
+const depthOf = (element: Element): number => {
+  let depth = 0;
+  let node: Element | null = element;
+  while (node) {
+    depth += 1;
+    node = node.parentElement;
+  }
+  return depth;
+};
+
+// The area under the pointer wins over the one clicked last: the shortcut belongs
+// to what the user is looking at, not to the last thing they clicked.
+const targetUnderCursor = (pick: (target: Target) => boolean): Target | undefined => {
+  const node = nodeAtCursor();
+  if (!node) return undefined;
+  let best: Target | undefined;
+  let bestDepth = -1;
+  for (const target of targets) {
+    if (!pick(target)) continue;
+    const area = target.area.current;
+    const place = area ? placeOf(area) : null;
+    // A whole-page target is a fallback, not an area the pointer can be in.
+    if (!place || place === document.body || !place.contains(node)) continue;
+    const depth = depthOf(place);
+    if (depth > bestDepth) {
+      best = target;
+      bestDepth = depth;
+    }
+  }
+  return best;
+};
+
+const latestFor = (pick: (target: Target) => boolean): Target | undefined => {
   let latest: Target | undefined;
   for (const target of targets) {
-    if (!pick(target) || (requireUsed && !target.used)) continue;
+    if (!pick(target)) continue;
     if (!latest || target.priority > latest.priority) { latest = target; continue; }
     if (target.priority === latest.priority && target.usedAt > latest.usedAt) latest = target;
   }
@@ -51,7 +91,15 @@ const latestFor = (pick: (target: Target) => boolean, requireUsed = false): Targ
 };
 
 const handleCloseTab = (): void => {
-  latestFor((target) => Boolean(target.close))?.close?.();
+  const underCursor = targetUnderCursor((entry) => Boolean(entry.close));
+  if (underCursor) {
+    underCursor.close?.();
+    return;
+  }
+  // The pointer is over an area that owns no tab to close (for example a file
+  // panel with its editor open): do not reach for a tab in another area.
+  if (targetUnderCursor(() => true)) return;
+  latestFor((entry) => Boolean(entry.close))?.close?.();
 };
 
 const listen = (): void => {
@@ -59,12 +107,13 @@ const listen = (): void => {
   window.addEventListener('openchamber:close-tab', handleCloseTab);
   window.addEventListener('pointerdown', handleUse, true);
   window.addEventListener('focus', handleUse, true);
+  window.addEventListener('pointermove', handleMove, { capture: true, passive: true });
   listening = true;
 };
 
-const register = (target: Omit<Target, 'usedAt' | 'used' | 'priority'>, priority: number): (() => void) => {
+const register = (target: Omit<Target, 'usedAt' | 'priority'>, priority: number): (() => void) => {
   listen();
-  const entry: Target = { ...target, usedAt: ++clock, used: false, priority };
+  const entry: Target = { ...target, usedAt: ++clock, priority };
   targets.push(entry);
   report();
   return () => {
@@ -80,22 +129,18 @@ export const registerCloseTabTarget = (
   priority = 0,
 ): (() => void) => register({ close, area }, priority);
 
-// The area the pointer last used decides where a keyboard action lands: the
-// chat, a tiled chat pane or a context panel.
+// An area can also own the new-tab shortcut: a context panel opens a browser
+// tab, a chat pane opens a session draft inside itself.
 export const registerNewTabTarget = (
   open: () => void,
   area: { current: Element | null },
   priority = 0,
 ): (() => void) => register({ open, area }, priority);
 
-/** Runs the new-tab action of the area the pointer last used, if it has one. */
+/** True when the pointer currently sits inside an area that owns the shortcut. */
 export const openTabInActiveArea = (): boolean => {
-  const target = latestFor((entry) => Boolean(entry.open), true);
+  const target = targetUnderCursor((entry) => Boolean(entry.open));
   if (!target?.open) return false;
-  const area = target.area.current;
-  const place = area ? placeOf(area) : null;
-  // The pointer must still be in that area; a later click in the chat wins.
-  if (!place || !lastNode || !place.contains(lastNode)) return false;
   target.open();
   return true;
 };

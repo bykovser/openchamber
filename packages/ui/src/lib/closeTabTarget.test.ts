@@ -77,24 +77,39 @@ describe('close tab target', () => {
     expect(closed).toEqual(['page', 'session']);
   });
 
-  test('the new-tab shortcut follows the area the pointer used', () => {
+  test('Cmd/Ctrl+W and the new-tab shortcut follow the pointer, not the last click', () => {
     const zone = element(document.body, 'right');
     const chat = element();
     const opened: string[] = [];
-    const release = registerNewTabTarget(() => opened.push('browser'), { current: zone });
+    const closed: string[] = [];
+    const releaseOpen = registerNewTabTarget(() => opened.push('browser'), { current: zone });
+    const releaseChat = registerCloseTabTarget(() => closed.push('chat'), { current: chat });
+    const releaseZone = registerCloseTabTarget(() => closed.push('zone'), { current: zone });
+    const original = document.elementFromPoint.bind(document);
 
-    // A panel that was never clicked does not own the shortcut.
+    const under = (node: Element): void => {
+      document.elementFromPoint = () => node;
+      const move = new Event('pointermove') as Event & { clientX: number; clientY: number };
+      Object.assign(move, { clientX: 5, clientY: 5 });
+      window.dispatchEvent(move);
+    };
+
+    // The pointer sits over the chat: the shortcut belongs to the chat.
+    under(chat);
     expect(openTabInActiveArea()).toBe(false);
+    closeTab();
 
-    zone.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    // Moved over the panel: the panel owns both shortcuts now.
+    under(element(zone));
     expect(openTabInActiveArea()).toBe(true);
+    closeTab();
 
-    // A click back into the chat hands the shortcut to the chat again.
-    chat.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    expect(openTabInActiveArea()).toBe(false);
-
-    release();
+    document.elementFromPoint = original;
+    releaseOpen();
+    releaseChat();
+    releaseZone();
     expect(opened).toEqual(['browser']);
+    expect(closed).toEqual(['chat', 'zone']);
   });
 
   test('tells the desktop shell when a target is registered and when it is gone', async () => {

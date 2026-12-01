@@ -5,7 +5,7 @@ import { ChatView } from '@/components/views/ChatView';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { closeSessionTabAndActivateNeighbour } from '@/lib/sessionTabs';
-import { registerCloseTabTarget } from '@/lib/closeTabTarget';
+import { registerCloseTabTarget, registerNewTabTarget } from '@/lib/closeTabTarget';
 import type { Session } from '@/lib/opencode/model';
 import type { TabGroupLeaf } from '@/lib/workspace/tiling/splitTree';
 import { SplitAnchors } from '@/lib/workspace/tiling/SplitAnchors';
@@ -59,17 +59,27 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
 
   const leafRef = React.useRef<HTMLDivElement | null>(null);
   const closeNewSessionDraft = useSessionUIStore((state) => state.closeNewSessionDraft);
+  const openNewSessionDraft = useSessionUIStore((state) => state.openNewSessionDraft);
   const closeActiveTab = React.useCallback(() => {
-    if (draftOpen) {
+    if (showDraft) {
       closeNewSessionDraft();
       return;
     }
     if (group.activeTileId) closeSessionTabAndActivateNeighbour(group.activeTileId, group.tileIds);
-  }, [closeNewSessionDraft, draftOpen, group.activeTileId, group.tileIds]);
+  }, [closeNewSessionDraft, group.activeTileId, group.tileIds, showDraft]);
+  const focusRef = React.useRef(onFocus);
+  focusRef.current = onFocus;
   React.useEffect(() => {
-    if (!isFocused) return;
+    // Every pane answers for its own area: the pointer decides, not the focus.
     return registerCloseTabTarget(closeActiveTab, leafRef);
-  }, [closeActiveTab, isFocused]);
+  }, [closeActiveTab]);
+  React.useEffect(() => {
+    return registerNewTabTarget(() => {
+      focusRef.current();
+      const current = group.activeTileId ? sessionsById.get(group.activeTileId) : undefined;
+      openNewSessionDraft(current ? { directoryOverride: resolveGlobalSessionDirectory(current) } : undefined);
+    }, leafRef);
+  }, [group.activeTileId, openNewSessionDraft, sessionsById]);
 
   const tabIdList = React.useMemo(() => tabs.map((tab) => tab.id), [tabs]);
 
