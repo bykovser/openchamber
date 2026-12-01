@@ -12,6 +12,8 @@ import {
   syncLayoutWithTabs,
   type PanelLayout,
   type SplitAnchor,
+  type SplitNode,
+  leaves,
 } from './splitTree';
 
 export type ZoneLayouts = Partial<Record<ContextZone, PanelLayout>>;
@@ -163,6 +165,41 @@ export const reorderZoneLayout = (
   const overGroup = findTileGroup(layout, overTabId);
   if (!activeGroup || activeGroup !== overGroup) return null;
   return reorderWithinGroup(layout, activeGroup, activeTabId, overTabId);
+};
+
+const siblingOf = (node: SplitNode, groupId: string): SplitNode | null => {
+  if (node.kind === 'group') return null;
+  const direct = node.children.findIndex((child) => child.kind === 'group' && child.id === groupId);
+  if (direct >= 0) return node.children[direct === 0 ? 1 : 0] ?? null;
+  for (const child of node.children) {
+    const found = siblingOf(child, groupId);
+    if (found) return found;
+  }
+  return null;
+};
+
+// Closing one pane of a tiled zone hands its tabs to the nearest sibling and
+// drops the empty group: the X on a pane must not close the whole side panel.
+export const closeZoneGroup = (
+  panel: ZonedPanelShape,
+  placement: ContextZonePlacement,
+  zone: ContextZone,
+  groupId: string,
+): PanelLayout | null => {
+  const layout = resolveZoneLayout(panel, placement, zone);
+  if (!layout) return null;
+  const groups = leaves(layout.root);
+  const target = groups.find((group) => group.id === groupId);
+  if (!target || groups.length <= 1) return layout;
+  const sibling = siblingOf(layout.root, groupId);
+  const receiver = sibling ? leaves(sibling)[0] : undefined;
+  if (!receiver) return layout;
+
+  let next = layout;
+  for (const tileId of target.tileIds) {
+    next = moveTileToGroup(next, tileId, receiver.id);
+  }
+  return next.root.kind === 'group' ? null : next;
 };
 
 export const removeTabFromZoneLayout = (

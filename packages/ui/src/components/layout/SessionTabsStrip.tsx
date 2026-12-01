@@ -50,6 +50,7 @@ import { isLeadSession } from '@/lib/sessionLead';
 import { useIsSessionAiRenamePending } from '@/sync/use-session-ai-rename';
 import { useMultiRunMemberIds } from '@/lib/multirun/useMultiRuns';
 import { SessionProjectIcon } from './SessionProjectIcon';
+import { useSessionDockDrag } from '@/lib/chatDock/useSessionDockDrag';
 import { SESSION_TAB_EDGE_FADE_PX, sessionTabRevealDelta } from './sessionTabReveal';
 
 const restrictToXAxis: Modifier = ({ transform }) => ({ ...transform, y: 0 });
@@ -91,6 +92,11 @@ const SessionTabItem: React.FC<{
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tab.id, data: dragData });
 
   const title = tab.session.title?.trim() || t('sessions.sidebar.session.untitled');
+  const dockDrag = useSessionDockDrag({
+    id: tab.id,
+    directory: resolveGlobalSessionDirectory(tab.session),
+    title,
+  });
 
   const isAiRenaming = useIsSessionAiRenamePending(tab.id, resolveGlobalSessionDirectory(tab.session));
   const turnActivity = useSessionTurnActivity(tab.id);
@@ -129,6 +135,10 @@ const SessionTabItem: React.FC<{
       {...(isActive ? { 'data-active-session-tab': true } : {})}
       {...attributes}
       {...listeners}
+      onPointerDown={(event) => {
+        (listeners?.onPointerDown as ((pointerEvent: React.PointerEvent) => void) | undefined)?.(event);
+        dockDrag.onPointerDown(event);
+      }}
     >
       <ContextMenuRoot
         open={contextMenuOpen}

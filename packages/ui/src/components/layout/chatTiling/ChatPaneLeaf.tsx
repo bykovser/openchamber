@@ -7,6 +7,7 @@ import type { Session } from '@/lib/opencode/model';
 import type { TabGroupLeaf } from '@/lib/workspace/tiling/splitTree';
 import { SplitAnchors } from '@/lib/workspace/tiling/SplitAnchors';
 import { useTileDragState } from '@/lib/workspace/tiling/tileDragContext';
+import { useSessionDockStore } from '@/lib/chatDock/sessionDockDrag';
 import { cn } from '@/lib/utils';
 import { SessionTabsStrip, type SessionTabMenuArgs } from '../SessionTabsStrip';
 
@@ -35,7 +36,9 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
 }) => {
   const { activeTileId, dropTarget } = useTileDragState();
   const dropHere = dropTarget?.groupId === group.id ? dropTarget.target : null;
-  const showAnchors = activeTileId !== null;
+  const dockActive = useSessionDockStore((state) => state.session !== null);
+  const dockAnchor = useSessionDockStore((state) => (state.target?.groupId === group.id ? state.target.anchor : null));
+  const showAnchors = activeTileId !== null || dockActive;
   const { setNodeRef: setStripDropRef } = useDroppable({
     id: `strip:${group.id}`,
     data: { type: 'strip', groupId: group.id },
@@ -94,7 +97,9 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
             </div>
           );
         })}
-        {showAnchors ? <SplitAnchors active={dropHere} /> : null}
+        {showAnchors ? (
+          <SplitAnchors active={dropHere ?? (dockAnchor === 'strip' ? null : dockAnchor)} />
+        ) : null}
       </div>
     </div>
   );

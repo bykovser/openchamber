@@ -1,6 +1,6 @@
 import { zoneOfMode } from '@/lib/workspace/zones';
 import { applyBranchSizes } from '@/lib/workspace/tiling/layoutToAllotment';
-import { moveZoneLayout, resolveZoneLayout, splitZoneLayout, withZoneLayout } from '@/lib/workspace/tiling/zoneLayouts';
+import { closeZoneGroup, moveZoneLayout, resolveZoneLayout, splitZoneLayout, withZoneLayout } from '@/lib/workspace/tiling/zoneLayouts';
 import type { SplitAnchor } from '@/lib/workspace/tiling/splitTree';
 import {
   clampContextPanelRoots,
@@ -15,7 +15,28 @@ export const createTilingActions: UIStoreSlice<
   | 'splitContextZoneTab'
   | 'moveContextZoneTab'
   | 'setContextZoneLayoutSizes'
+  | 'closeContextZonePane'
 > = (set) => ({
+  closeContextZonePane: (directory, zone, groupID) => {
+    const normalizedDirectory = normalizeDirectoryPath((directory || '').trim());
+    const normalizedGroupID = (groupID || '').trim();
+    if (!normalizedDirectory || !normalizedGroupID) return;
+
+    set((state) => {
+      const placement = state.contextSurfaceZones;
+      const current = touchContextPanelState(state.contextPanelByDirectory[normalizedDirectory], placement);
+      if (!resolveZoneLayout(current, placement, zone)) return state;
+      const next = closeZoneGroup(current, placement, zone, normalizedGroupID);
+      const byDirectory = {
+        ...state.contextPanelByDirectory,
+        [normalizedDirectory]: {
+          ...withZoneLayout(current, zone, next),
+          touchedAt: Date.now(),
+        },
+      };
+      return { contextPanelByDirectory: clampContextPanelRoots(byDirectory, 20) };
+    });
+  },
   splitContextZoneTab: (directory, zone, groupID, tabID, anchor: SplitAnchor) => {
     const normalizedDirectory = normalizeDirectoryPath((directory || '').trim());
     const normalizedGroupID = (groupID || '').trim();

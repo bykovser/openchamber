@@ -393,6 +393,7 @@ export interface UIStore {
   splitContextZoneTab: (directory: string, zone: ContextZone, groupID: string, tabID: string, anchor: SplitAnchor) => void;
   moveContextZoneTab: (directory: string, zone: ContextZone, tabID: string, targetGroupID: string, index?: number) => void;
   setContextZoneLayoutSizes: (directory: string, zone: ContextZone, path: number[], sizes: number[]) => void;
+  closeContextZonePane: (directory: string, zone: ContextZone, groupID: string) => void;
   setChatPaneLayout: (layout: PanelLayout | null) => void;
   splitChatPane: (groupID: string, tabID: string, anchor: SplitAnchor) => void;
   moveChatTabToPane: (tabID: string, targetGroupID: string, index?: number) => void;

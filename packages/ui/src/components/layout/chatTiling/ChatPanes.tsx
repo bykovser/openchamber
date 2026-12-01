@@ -8,10 +8,25 @@ import { useUIStore } from '@/stores/useUIStore';
 import { resolveChatPaneLayout } from '@/lib/workspace/chatTiling/chatPaneLayout';
 import type { PanelLayout } from '@/lib/workspace/tiling/splitTree';
 import { PaneDragProvider } from '@/lib/workspace/tiling/PaneDragProvider';
+import { SplitAnchors } from '@/lib/workspace/tiling/SplitAnchors';
+import { useSessionDockStore } from '@/lib/chatDock/sessionDockDrag';
 import { TiledPanes } from '../tiling/TiledPanes';
 import { ChatPaneLeaf } from './ChatPaneLeaf';
 
 const noMenu = () => null;
+
+const SingleChatPane: React.FC<{ active: boolean }> = ({ active }) => {
+  const dockActive = useSessionDockStore((state) => state.session !== null);
+  const dockAnchor = useSessionDockStore((state) => (state.target?.groupId === 'group-1' ? state.target.anchor : null));
+  return (
+    <div className="relative h-full min-h-0" data-chat-panes="true" data-chat-pane="group-1">
+      <div className="absolute inset-0" data-context-group-body="group-1">
+        <ChatView active={active} />
+        {dockActive ? <SplitAnchors active={dockAnchor === 'strip' ? null : dockAnchor} /> : null}
+      </div>
+    </div>
+  );
+};
 
 const ChatPanes: React.FC<{ layout: PanelLayout; active: boolean }> = ({ layout, active }) => {
   const splitChatPane = useUIStore((state) => state.splitChatPane);
@@ -89,6 +104,6 @@ export const ChatArea: React.FC<{ active: boolean }> = ({ active }) => {
     setChatPaneLayout(layout);
   }, [layout, setChatPaneLayout, stored]);
 
-  if (!layout) return <ChatView active={active} />;
+  if (!layout) return <SingleChatPane active={active} />;
   return <ChatPanes layout={layout} active={active} />;
 };

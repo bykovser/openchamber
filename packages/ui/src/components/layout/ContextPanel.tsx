@@ -407,6 +407,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const setContextZoneExpandedChatSize = useUIStore((state) => state.setContextZoneExpandedChatSize);
   const setActiveContextPanelTab = useUIStore((state) => state.setActiveContextPanelTab);
   const reorderContextPanelTabs = useUIStore((state) => state.reorderContextPanelTabs);
+  const closeContextZonePane = useUIStore((state) => state.closeContextZonePane);
   const contextEditorTreeVisible = useUIStore((state) => state.contextEditorTreeVisible);
   const contextEditorTreeWidth = useUIStore((state) => state.contextEditorTreeWidth);
   const setContextEditorTreeWidth = useUIStore((state) => state.setContextEditorTreeWidth);
@@ -725,6 +726,16 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
 
   const { label: closeButtonLabel, onClose: handleClose } = useContextZoneCloseAction(directoryKey, zone, panelState, placement, getModeLabel, tabT);
 
+  // The X sits on the focused pane. Tiled, it closes that pane (its tabs move
+  // to the neighbour); otherwise it keeps closing the whole zone.
+  const handleCloseAction = React.useCallback(() => {
+    if (isTiled && zoneLayout && directoryKey) {
+      closeContextZonePane(directoryKey, zone, zoneLayout.focusedGroupId);
+      return;
+    }
+    handleClose();
+  }, [closeContextZonePane, directoryKey, handleClose, isTiled, zone, zoneLayout]);
+
   const handleToggleExpanded = React.useCallback(() => {
     if (!directoryKey) {
       return;
@@ -1022,7 +1033,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
         type="button"
         variant="ghost"
         size="sm"
-        onClick={handleClose}
+        onClick={handleCloseAction}
         className="h-7 w-7 p-0"
         aria-label={closeButtonLabel}
       >

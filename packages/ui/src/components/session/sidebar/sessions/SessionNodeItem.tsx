@@ -19,6 +19,7 @@ import type { RowGuestMark } from '@/lib/guests/marks';
 import { pluginModeFromId } from '@/lib/surfaces/modes';
 import { resolveEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { getSessionActivityTime } from '@/sync/session-ordering';
+import { useSessionDockDrag } from '@/lib/chatDock/useSessionDockDrag';
 import { streamPerfCount } from '@/stores/utils/streamDebug';
 import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -136,6 +137,7 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
   const contextMenuInstanceKey = rowKey ? `session-context:${rowKey}` : null;
   const sessionGoal = getSessionGoal(session);
   const sessionTitle = session.title || t('sessions.sidebar.session.untitled');
+  const dockDrag = useSessionDockDrag({ id: session.id, directory: sessionDirectory ?? null, title: sessionTitle });
   const showSubagentSessions = useSessionDisplayStore((state) => state.showSubagentSessions);
   const hasChildren = listedChildren(node, showSubagentSessions).length > 0;
   const isPinnedSession = isSessionPinned(pinnedSessionIds, sessionDirectory, session.id);
@@ -375,6 +377,7 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
                 data-session-scope={selectionScopeKey ?? ''}
                 data-session-archived={archivedBucket ? '1' : '0'}
                 aria-current={isActive ? 'page' : showsOpenHiddenSession ? 'true' : undefined}
+                onPointerDown={dockDrag.onPointerDown}
                 onClick={interactions.handleRowBackgroundClick}
                 style={{ paddingInlineStart: isTwoLineRow ? sessionDetailedRowPaddingLeft(depth) : sessionTreeRowPaddingLeft(depth) }}
                 className={cn(
