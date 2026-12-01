@@ -6,7 +6,6 @@ import type { ContextPanelTab } from '@/stores/ui/types';
 import type { ContextZone } from '@/lib/workspace/zones';
 import { cn } from '@/lib/utils';
 import { isSoleTileSourceRegion } from '@/lib/workspace/tiling/tileGroupIds';
-import { canSplitTile } from '@/lib/workspace/tiling/splittable';
 import type { TabGroupLeaf } from '@/lib/workspace/tiling/splitTree';
 import { SplitAnchors } from '@/lib/workspace/tiling/SplitAnchors';
 import { setZoneBodyByKey, setZoneHeaderSlotByKey, zoneHostKey } from '../zoneHosts';
@@ -53,11 +52,10 @@ export const ZoneLeaf: React.FC<ZoneLeafProps> = ({
 }) => {
   const hostKey = zoneHostKey(zone, group.id);
   const [headerSlot, setHeaderSlot] = React.useState<HTMLElement | null>(null);
-  const { activeTileId, activeTileMode, dropTarget } = useTileDragState();
+  const { activeTileId, canSplitActive, dropTarget } = useTileDragState();
   const dropHere = dropTarget?.groupId === group.id ? dropTarget.target : null;
   const showSplitAnchors = activeTileId !== null
-    && activeTileMode !== null
-    && canSplitTile(activeTileMode)
+    && canSplitActive
     && !isSoleTileSourceRegion(group.tileIds, activeTileId);
   const { setNodeRef: setStripDropRef } = useDroppable({
     id: `strip:${group.id}`,

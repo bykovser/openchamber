@@ -41,6 +41,8 @@ const leafList = (node: SplitNode): TabGroupLeaf[] => {
   }
 }
 
+export const leaves = leafList
+
 const mapNode = (node: SplitNode, mapLeaf: (leaf: TabGroupLeaf) => TabGroupLeaf): SplitNode => {
   switch (node.kind) {
     case "group":
@@ -279,7 +281,7 @@ const parseNode = (raw: unknown): SplitNode | null => {
   }
 }
 
-const parseLayout = (raw: unknown): PanelLayout | null => {
+export const parsePanelLayout = (raw: unknown): PanelLayout | null => {
   if (!isRecord(raw) || raw.version !== CURRENT_LAYOUT_VERSION || typeof raw.focusedGroupId !== "string") return null
   const root = parseNode(raw.root)
   if (!root) return null
@@ -289,6 +291,8 @@ const parseLayout = (raw: unknown): PanelLayout | null => {
   if (new Set(groupIds).size !== groupIds.length || new Set(tileIds).size !== tileIds.length || !groupIds.includes(raw.focusedGroupId)) return null
   return { version: CURRENT_LAYOUT_VERSION, root, focusedGroupId: raw.focusedGroupId }
 }
+
+const parseLayout = parsePanelLayout
 
 export const migrate = (raw: unknown, tabIds: string[]): PanelLayout => {
   const fallback = (): PanelLayout => createSingleGroup(tabIds, first(tabIds, "migration needs at least one tab"))

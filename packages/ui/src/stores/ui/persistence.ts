@@ -4,6 +4,7 @@ import { createContextWindowUIStorage } from '@/lib/contextWindow/storage';
 import type { ContextWindowRecord } from '@/lib/contextWindow/layoutState';
 import { EMPTY_NOTIFICATION_TEMPLATES, isLegacyDefaultTemplates } from '../utils/notificationTemplates';
 import { zonePlacementSchema } from '@/lib/workspace/zones';
+import { parsePanelLayout } from '@/lib/workspace/tiling/splitTree';
 import { sanitizeWorkStatusSectionOrder } from '@/components/chat/work-status/sections';
 import type { PersistOptions } from 'zustand/middleware';
 import {
@@ -280,6 +281,7 @@ const uiStorePersistOptions = {
     }
 
     state.contextSurfaceZones = zonePlacementSchema.parse(state.contextSurfaceZones);
+    state.chatPaneLayout = parsePanelLayout(state.chatPaneLayout);
 
     return state;
   },
@@ -295,6 +297,7 @@ const uiStorePersistOptions = {
     mobileWorkspaceHiddenTabs: state.mobileWorkspaceHiddenTabs,
     mobileWorkStatusHiddenSections: state.mobileWorkStatusHiddenSections,
     contextSurfaceZones: state.contextSurfaceZones,
+    chatPaneLayout: state.chatPaneLayout,
     contextEditorTreeVisible: state.contextEditorTreeVisible,
     fileTreeSide: state.fileTreeSide,
     contextEditorVisible: state.contextEditorVisible,

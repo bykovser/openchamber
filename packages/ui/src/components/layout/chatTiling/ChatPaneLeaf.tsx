@@ -1,0 +1,101 @@
+import React from 'react';
+import { useDroppable } from '@dnd-kit/core';
+
+import { ChatView } from '@/components/views/ChatView';
+import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
+import type { Session } from '@/lib/opencode/model';
+import type { TabGroupLeaf } from '@/lib/workspace/tiling/splitTree';
+import { SplitAnchors } from '@/lib/workspace/tiling/SplitAnchors';
+import { useTileDragState } from '@/lib/workspace/tiling/tileDragContext';
+import { cn } from '@/lib/utils';
+import { SessionTabsStrip, type SessionTabMenuArgs } from '../SessionTabsStrip';
+
+type ChatPaneLeafProps = {
+  group: TabGroupLeaf;
+  sessionsById: ReadonlyMap<string, Session>;
+  isFocused: boolean;
+  activePanel: boolean;
+  renderMenu: (args: SessionTabMenuArgs) => React.ReactNode;
+  onSelect: (sessionId: string) => void;
+  onFocus: () => void;
+  onReorder: (tabId: string, overTabId: string) => void;
+};
+
+// One chat pane: its own tab strip and one pinned ChatView per tab, so every
+// pane keeps its own scroll and session. The single-pane layout never uses it.
+export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
+  group,
+  sessionsById,
+  isFocused,
+  activePanel,
+  renderMenu,
+  onSelect,
+  onFocus,
+  onReorder,
+}) => {
+  const { activeTileId, dropTarget } = useTileDragState();
+  const dropHere = dropTarget?.groupId === group.id ? dropTarget.target : null;
+  const showAnchors = activeTileId !== null;
+  const { setNodeRef: setStripDropRef } = useDroppable({
+    id: `strip:${group.id}`,
+    data: { type: 'strip', groupId: group.id },
+  });
+
+  const tabs = React.useMemo(
+    () => group.tileIds.flatMap((id) => {
+      const session = sessionsById.get(id);
+      return session ? [{ id, session }] : [];
+    }),
+    [group.tileIds, sessionsById],
+  );
+
+  return (
+    <div
+      data-context-tile-wrapper={group.id}
+      data-context-group={group.id}
+      data-chat-pane={group.id}
+      data-region-focused={isFocused ? 'true' : undefined}
+      role="group"
+      className={cn(
+        'relative flex h-full min-h-0 flex-col bg-background',
+        isFocused && 'ring-1 ring-inset ring-[var(--primary-base)]/40',
+      )}
+      onPointerDownCapture={onFocus}
+    >
+      <header ref={setStripDropRef} className="flex h-10 shrink-0 items-stretch border-b border-border">
+        <SessionTabsStrip
+          tabIdsOverride={tabs.map((tab) => tab.id)}
+          activeSessionIdOverride={group.activeTileId}
+          onSelectSession={onSelect}
+          onReorderTabs={onReorder}
+          groupIdOverride={group.id}
+          renderMenu={renderMenu}
+          showNewSessionButton={isFocused}
+        >
+          {null}
+        </SessionTabsStrip>
+      </header>
+      <div
+        className="relative min-h-0 flex-1 overflow-hidden"
+        data-context-group-body={group.id}
+      >
+        {tabs.map(({ id, session }) => {
+          const directory = resolveGlobalSessionDirectory(session);
+          const active = id === group.activeTileId;
+          return (
+            <div
+              key={id}
+              className={cn('absolute inset-0', !active && 'invisible pointer-events-none')}
+            >
+              <ChatView
+                pinnedSession={{ sessionId: id, directory }}
+                active={activePanel && active}
+              />
+            </div>
+          );
+        })}
+        {showAnchors ? <SplitAnchors active={dropHere} /> : null}
+      </div>
+    </div>
+  );
+};

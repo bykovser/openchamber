@@ -24,6 +24,7 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'mobileWorkspaceHiddenTabs'
   | 'mobileWorkStatusHiddenSections'
   | 'contextSurfaceZones'
+  | 'chatPaneLayout'
   | 'contextEditorTreeVisible'
   | 'fileTreeSide'
   | 'contextEditorVisible'
@@ -253,6 +254,7 @@ export const createInitialUIState = (): Pick<UIStore,
   sidebarFoldedForExpandedZone: false,
   sidebarWidth: LEFT_SIDEBAR_DEFAULT_WIDTH,
   contextPanelByDirectory: {},
+  chatPaneLayout: null,
   contextZoneReturnStack: {},
   contextRailOrder: [],
   contextRailHiddenSurfaces: [],

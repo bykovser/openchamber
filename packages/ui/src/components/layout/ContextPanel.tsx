@@ -47,12 +47,11 @@ import { ZoneLeaf } from './tiling/ZoneLeaf';
 import { TileDragProvider } from './tiling/TileDragProvider';
 import { SplitAnchors } from '@/lib/workspace/tiling/SplitAnchors';
 import { useTileDragState } from '@/lib/workspace/tiling/tileDragContext';
-import { canSplitTile } from '@/lib/workspace/tiling/splittable';
 import { isSoleTileSourceRegion } from '@/lib/workspace/tiling/tileGroupIds';
 
 const SingleSplitAnchors: React.FC<{ groupId: string; tileIds: readonly string[] }> = ({ groupId, tileIds }) => {
-  const { activeTileId, activeTileMode, dropTarget } = useTileDragState();
-  if (activeTileId === null || activeTileMode === null || !canSplitTile(activeTileMode)) return null;
+  const { activeTileId, canSplitActive, dropTarget } = useTileDragState();
+  if (activeTileId === null || !canSplitActive) return null;
   if (isSoleTileSourceRegion(tileIds, activeTileId)) return null;
   return <SplitAnchors active={dropTarget?.groupId === groupId ? dropTarget.target : null} />;
 };

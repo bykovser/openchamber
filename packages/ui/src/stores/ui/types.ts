@@ -11,7 +11,7 @@ import type { ContextPanelMode, PluginContextPanelMode } from '@/lib/surfaces/mo
 import type { MobileWorkspaceTab } from '@/lib/mobileWorkspaceTabs';
 import type { ContextZone, ContextZonePlacement, MovedZoneViews } from '@/lib/workspace/zones';
 import type { ZoneLayouts } from '@/lib/workspace/tiling/zoneLayouts';
-import type { SplitAnchor } from '@/lib/workspace/tiling/splitTree';
+import type { PanelLayout, SplitAnchor } from '@/lib/workspace/tiling/splitTree';
 import type { WorkStatusPanelSectionId } from '@/components/chat/work-status/sections';
 import type { CommentLocationRequest } from '@/lib/commentLocation';
 import type { StateCreator } from 'zustand';
@@ -297,6 +297,7 @@ export interface UIStore {
   sessionTabsEnabled: boolean;
   sessionTabsPerWorkspace: boolean;
   contextPanelTilingEnabled: boolean;
+  chatPaneLayout: PanelLayout | null;
   showOpenCodeUpdateNotifications: boolean;
   agentControlToolEnabled: boolean;
   agentScheduleToolEnabled: boolean;
@@ -392,6 +393,11 @@ export interface UIStore {
   splitContextZoneTab: (directory: string, zone: ContextZone, groupID: string, tabID: string, anchor: SplitAnchor) => void;
   moveContextZoneTab: (directory: string, zone: ContextZone, tabID: string, targetGroupID: string, index?: number) => void;
   setContextZoneLayoutSizes: (directory: string, zone: ContextZone, path: number[], sizes: number[]) => void;
+  setChatPaneLayout: (layout: PanelLayout | null) => void;
+  splitChatPane: (groupID: string, tabID: string, anchor: SplitAnchor) => void;
+  moveChatTabToPane: (tabID: string, targetGroupID: string, index?: number) => void;
+  reorderChatTabsInPane: (tabID: string, overTabID: string) => void;
+  setChatPaneSizes: (path: number[], sizes: number[]) => void;
   closeContextPanelTab: (directory: string, tabID: string) => void;
   closeContextFile: (directory: string, filePath: string) => void;
   closeContextPanelTabs: (directory: string, tabIds: readonly string[]) => void;

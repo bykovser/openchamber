@@ -8,6 +8,7 @@ import { createAppearanceActions } from './ui/appearanceActions';
 import { createWorkspaceActions } from './ui/workspaceActions';
 import { createContextTabActions } from './ui/contextTabActions';
 import { createTilingActions } from './ui/tilingActions';
+import { createChatPaneActions } from './ui/chatPaneActions';
 import { createNavigationActions } from './ui/navigationActions';
 import { createPreferenceActions } from './ui/preferenceActions';
 import { createModelActions } from './ui/modelActions';
@@ -41,6 +42,7 @@ export const useUIStore = create<UIStore>()(
         ...createWorkspaceActions(set, get, store),
         ...createContextTabActions(set, get, store),
         ...createTilingActions(set, get, store),
+        ...createChatPaneActions(set, get, store),
         ...createNavigationActions(set, get, store),
         ...createPreferenceActions(set, get, store),
         ...createModelActions(set, get, store),
