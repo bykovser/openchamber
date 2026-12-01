@@ -621,7 +621,10 @@ button:enabled:hover > .oc-action-disc:not([data-idle]) {
 }
 
 .oc-panel-edge[data-pane-card][data-focused="true"] {
-  --oc-elevation-ring: var(--primary-base);
+  /* Chosen look: neutral hairline, a soft accent drop shadow, no accent line. */
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--primary-base) 10%, transparent),
+    0 6px 20px -8px color-mix(in srgb, var(--primary-base) 25%, transparent);
 }
 
 /* The work status card opened over the chat is a dropdown, and takes the

@@ -3,6 +3,7 @@ import { useDroppable } from '@dnd-kit/core';
 
 import { ChatView } from '@/components/views/ChatView';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
+import { useSessionUIStore } from '@/sync/session-ui-store';
 import type { Session } from '@/lib/opencode/model';
 import type { TabGroupLeaf } from '@/lib/workspace/tiling/splitTree';
 import { SplitAnchors } from '@/lib/workspace/tiling/SplitAnchors';
@@ -35,6 +36,8 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
   onReorder,
 }) => {
   const { activeTileId, dropTarget } = useTileDragState();
+  const draftOpen = useSessionUIStore((state) => state.newSessionDraft.open);
+  const showDraft = isFocused && draftOpen;
   const dropHere = dropTarget?.groupId === group.id ? dropTarget.target : null;
   const dockActive = useSessionDockStore((state) => state.session !== null);
   const dockAnchor = useSessionDockStore((state) => (state.target?.groupId === group.id ? state.target.anchor : null));
@@ -88,7 +91,11 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
           className="relative min-h-0 flex-1 overflow-hidden"
           data-context-group-body={group.id}
         >
-          {tabs.map(({ id, session }) => {
+          {showDraft ? (
+            <div className="absolute inset-0">
+              <ChatView active={activePanel} />
+            </div>
+          ) : tabs.map(({ id, session }) => {
             const directory = resolveGlobalSessionDirectory(session);
             const active = id === group.activeTileId;
             return (

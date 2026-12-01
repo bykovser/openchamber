@@ -19,9 +19,14 @@ type PointerHandlers = { move: (event: PointerEvent) => void; up: () => void; ca
 // Passive pointer tracking on top of the existing dnd-kit strips: a drag that
 // stays inside the strip keeps reordering, one that leaves it docks into a chat
 // pane. Nothing is preventDefault'ed, so clicks and native scrolling stay as is.
-export const useSessionDockDrag = (session: SessionDockSession): {
+export const useSessionDockDrag = (
+  session: SessionDockSession,
+  options?: { enabled?: boolean },
+): {
   onPointerDown: (event: React.PointerEvent) => void;
 } => {
+  const enabledRef = React.useRef(options?.enabled ?? true);
+  enabledRef.current = options?.enabled ?? true;
   const sessionRef = React.useRef(session);
   sessionRef.current = session;
   const pending = React.useRef<PendingDrag | null>(null);
@@ -74,6 +79,7 @@ export const useSessionDockDrag = (session: SessionDockSession): {
   }, [detach]);
 
   const onPointerDown = React.useCallback((event: React.PointerEvent) => {
+    if (!enabledRef.current) return;
     if (event.button !== 0) return;
     // Row action buttons and links keep their own gestures.
     if ((event.target as HTMLElement | null)?.closest('button, a, input, textarea, select')) return;

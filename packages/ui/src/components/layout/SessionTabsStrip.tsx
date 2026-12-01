@@ -74,6 +74,7 @@ const SessionTabItem: React.FC<{
   suppressControls: boolean;
   dragData?: Record<string, unknown>;
   fill?: boolean;
+  dockDragEnabled?: boolean;
   onSelect: (tab: SessionTab) => void;
   onPin: (id: string) => void;
   onClose: (id: string) => void;
@@ -82,7 +83,7 @@ const SessionTabItem: React.FC<{
   onMenuOpenChangeComplete?: (open: boolean) => void;
   menuReturnsFocus?: () => boolean;
   children?: React.ReactNode;
-}> = ({ tab, tabNumber, isActive, isPreview, suppressControls, dragData, fill = false, onSelect, onPin, onClose, renderMenu, closeOtherTabs, onMenuOpenChangeComplete, menuReturnsFocus, children }) => {
+}> = ({ tab, tabNumber, isActive, isPreview, suppressControls, dragData, fill = false, dockDragEnabled = true, onSelect, onPin, onClose, renderMenu, closeOtherTabs, onMenuOpenChangeComplete, menuReturnsFocus, children }) => {
   const { t } = useI18n();
   const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
   const tabPrefix = getEffectiveShortcutPrefix('switch_session_tab', shortcutOverrides);
@@ -97,7 +98,7 @@ const SessionTabItem: React.FC<{
     id: tab.id,
     directory: resolveGlobalSessionDirectory(tab.session),
     title,
-  });
+  }, { enabled: dockDragEnabled });
 
   const isAiRenaming = useIsSessionAiRenamePending(tab.id, resolveGlobalSessionDirectory(tab.session));
   const turnActivity = useSessionTurnActivity(tab.id);
@@ -492,6 +493,7 @@ export const SessionTabsStrip: React.FC<{
                   isPreview={tab.id === previewTabId}
                   suppressControls={tab.id === activeSessionId && suppressActiveTabControls}
                   fill={fillSingle}
+                  dockDragEnabled={!scoped}
                   dragData={scoped && groupIdOverride
                     ? { type: 'tab', groupId: groupIdOverride, tileId: tab.id, index }
                     : undefined}
