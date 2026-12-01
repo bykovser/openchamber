@@ -124,6 +124,7 @@ describe('zone layout store actions', () => {
         layouts: { right: { version: 999, root: null, focusedGroupId: 'missing' } },
       },
     });
-    expect(invalid[DIR]?.layouts?.right?.root.kind).toBe('group');
+    // An unreadable layout is dropped; the zone rebuilds one group from its tabs.
+    expect(invalid[DIR]?.layouts?.right).toBeUndefined();
   });
 });

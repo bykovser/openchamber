@@ -96,11 +96,18 @@ const restrictToXAxis: Modifier = ({ transform }) => ({
   y: 0,
 });
 
+export type TabDragData = {
+  readonly type: 'tab';
+  readonly groupId: string | undefined;
+  readonly tileId: string;
+  readonly index: number;
+};
+
 type TabWrapperProps = {
   id: string;
   children: React.ReactNode;
   className?: string;
-  data?: Record<string, unknown>;
+  data?: TabDragData;
 };
 
 const SortableTabWrapper: React.FC<TabWrapperProps> = ({ id, children, className, data }) => {

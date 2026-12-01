@@ -2,6 +2,7 @@ import React from 'react';
 import { TooltipLabelWithShortcut } from '@/components/ui/action-toolbar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { scrollTabsWithWheel } from '@/components/ui/tab-strip-wheel';
+import type { TabDragData } from '@/components/ui/sortable-tabs-strip';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo, getEffectiveShortcutPrefix, UNASSIGNED_SHORTCUT } from '@/lib/shortcuts';
 import { collectSessionAndAncestorIds, useSessionTurnActivity } from '@/sync/global-session-status';
 import { useGlobalBlockingRequestsStore } from '@/sync/global-blocking-requests';
@@ -69,7 +70,7 @@ const SessionTabItem: React.FC<{
   isActive: boolean;
   isPreview: boolean;
   suppressControls: boolean;
-  dragData?: Record<string, unknown>;
+  dragData?: TabDragData;
   fill?: boolean;
   dockDragEnabled?: boolean;
   controlsAtEnd?: boolean;
@@ -165,7 +166,7 @@ const SessionTabItem: React.FC<{
       {...attributes}
       {...listeners}
       onPointerDown={(event) => {
-        (listeners?.onPointerDown as ((pointerEvent: React.PointerEvent) => void) | undefined)?.(event);
+        listeners?.onPointerDown?.(event);
         dockDrag.onPointerDown(event);
       }}
     >

@@ -6,6 +6,8 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useGlobalSessionsStore, resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { resolveChatPaneLayout } from '@/lib/workspace/chatTiling/chatPaneLayout';
+import { useChatPaneLayoutSync } from '@/lib/workspace/chatTiling/useChatPaneLayoutSync';
+import { useDockDragAttribute } from '@/lib/workspace/chatTiling/useDockDragAttribute';
 import { useSessionTabScope } from '@/lib/sessionTabs/useSessionTabScope';
 import type { PanelLayout } from '@/lib/workspace/tiling/splitTree';
 import { PaneDragProvider } from '@/lib/workspace/tiling/PaneDragProvider';
@@ -102,20 +104,8 @@ export const ChatArea: React.FC<{ active: boolean }> = ({ active }) => {
   );
 
   useSessionTabScope(layout !== null);
-
-  React.useEffect(() => {
-    if (!dockDragging) return;
-    const root = document.documentElement;
-    root.dataset.tileDragging = 'true';
-    return () => {
-      delete root.dataset.tileDragging;
-    };
-  }, [dockDragging]);
-
-  React.useEffect(() => {
-    if (layout === stored) return;
-    setChatPaneLayout(layout);
-  }, [layout, setChatPaneLayout, stored]);
+  useDockDragAttribute(dockDragging);
+  useChatPaneLayoutSync(layout, stored, setChatPaneLayout);
 
   if (!layout) return <SingleChatPane active={active} />;
   return <ChatPanes layout={layout} active={active} />;

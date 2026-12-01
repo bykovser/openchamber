@@ -5,10 +5,10 @@ import { ChatView } from '@/components/views/ChatView';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { closeSessionTabAndActivateNeighbour } from '@/lib/sessionTabs';
-import { registerCloseTabTarget, registerNewTabTarget } from '@/lib/closeTabTarget';
 import type { Session } from '@/lib/opencode/model';
 import type { TabGroupLeaf } from '@/lib/workspace/tiling/splitTree';
 import { SplitAnchors } from '@/lib/workspace/tiling/SplitAnchors';
+import { useChatPaneTargets } from '@/lib/workspace/chatTiling/useChatPaneTargets';
 import { useTileDragState } from '@/lib/workspace/tiling/tileDragContext';
 import { useSessionDockStore } from '@/lib/chatDock/sessionDockDrag';
 import { cn } from '@/lib/utils';
@@ -55,28 +55,13 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
     [group.tileIds, sessionsById],
   );
 
-  const leafRef = React.useRef<HTMLDivElement | null>(null);
-  const closeNewSessionDraft = useSessionUIStore((state) => state.closeNewSessionDraft);
-  const openNewSessionDraft = useSessionUIStore((state) => state.openNewSessionDraft);
-  const closeActiveTab = React.useCallback(() => {
-    if (showDraft) {
-      closeNewSessionDraft();
-      return;
-    }
-    if (group.activeTileId) closeSessionTabAndActivateNeighbour(group.activeTileId, group.tileIds);
-  }, [closeNewSessionDraft, group.activeTileId, group.tileIds, showDraft]);
-  const focusRef = React.useRef(onFocus);
-  focusRef.current = onFocus;
-  React.useEffect(() => {
-    return registerCloseTabTarget(closeActiveTab, leafRef);
-  }, [closeActiveTab]);
-  React.useEffect(() => {
-    return registerNewTabTarget(() => {
-      focusRef.current();
-      const current = group.activeTileId ? sessionsById.get(group.activeTileId) : undefined;
-      openNewSessionDraft(current ? { directoryOverride: resolveGlobalSessionDirectory(current) } : undefined);
-    }, leafRef);
-  }, [group.activeTileId, openNewSessionDraft, sessionsById]);
+  const leafRef = useChatPaneTargets({
+    activeTileId: group.activeTileId,
+    tileIds: group.tileIds,
+    sessionsById,
+    showDraft,
+    onFocus,
+  });
 
   const tabIdList = React.useMemo(() => tabs.map((tab) => tab.id), [tabs]);
 

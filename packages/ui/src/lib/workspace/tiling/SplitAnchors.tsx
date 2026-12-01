@@ -76,12 +76,12 @@ const CenterTarget: React.FC<{ active: boolean }> = ({ active }) => {
 export const SplitAnchors: React.FC<{ active: SplitAnchor | 'center' | null }> = ({ active }) => {
   const { t, direction } = useI18n();
   const isRtl = direction === 'rtl';
-  const labels: Record<SplitAnchor, string> = {
+  const labels = {
     left: t('tiling.splitAnchor.left'),
     right: t('tiling.splitAnchor.right'),
     top: t('tiling.splitAnchor.top'),
     bottom: t('tiling.splitAnchor.bottom'),
-  };
+  } satisfies Record<SplitAnchor, string>;
 
   return (
     <div className="pointer-events-none absolute inset-0 z-30" aria-hidden={active === null}>

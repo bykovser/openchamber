@@ -1,4 +1,6 @@
-﻿export const CURRENT_LAYOUT_VERSION = 1
+﻿import { z } from 'zod'
+
+export const CURRENT_LAYOUT_VERSION = 1
 
 const MAX_LEAF_GROUPS = 16
 const MAX_SPLIT_DEPTH = 4
@@ -252,47 +254,61 @@ export const syncLayoutWithTabs = (layout: PanelLayout, tabIds: string[], focuse
   return { ...pruned, root, focusedGroupId: focus }
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
+type ParsedNode =
+  | { kind: "group"; id: string; tileIds: string[]; activeTileId: string }
+  | { kind: "split"; direction: SplitDirection; children: ParsedNode[]; sizes?: number[] }
 
-const parseStringArray = (value: unknown): string[] | null =>
-  Array.isArray(value) && value.every((item) => typeof item === "string") ? [...value] : null
+const groupSchema = z
+  .object({
+    kind: z.literal("group"),
+    id: z.string(),
+    tileIds: z.array(z.string()).min(1),
+    activeTileId: z.string(),
+  })
+  .refine((group) => group.tileIds.includes(group.activeTileId))
 
-const parseNode = (raw: unknown): SplitNode | null => {
-  if (!isRecord(raw) || typeof raw.kind !== "string") return null
-  switch (raw.kind) {
-    case "group": {
-      const tileIds = parseStringArray(raw.tileIds)
-      if (typeof raw.id !== "string" || !tileIds || tileIds.length === 0 || typeof raw.activeTileId !== "string" || !tileIds.includes(raw.activeTileId)) return null
-      return { kind: "group", id: raw.id, tileIds, activeTileId: raw.activeTileId }
+const splitSchema: z.ZodType<Extract<ParsedNode, { kind: "split" }>> = z.lazy(() => z.object({
+  kind: z.literal("split"),
+  direction: z.enum(["horizontal", "vertical"]),
+  children: z.array(nodeSchema).length(2),
+  sizes: z.array(z.number()).optional(),
+}))
+
+const nodeSchema: z.ZodType<ParsedNode> = z.lazy(() => z.union([groupSchema, splitSchema]))
+
+const layoutSchema = z.object({
+  version: z.literal(CURRENT_LAYOUT_VERSION),
+  root: nodeSchema,
+  focusedGroupId: z.string(),
+})
+
+export type StoredPanelLayout = z.input<typeof layoutSchema>
+
+export const storedPanelLayoutSchema = layoutSchema
+
+const toSplitNode = (node: ParsedNode): SplitNode => node.kind === "group"
+  ? node
+  : {
+      kind: "split",
+      direction: node.direction,
+      children: node.children.map(toSplitNode),
+      sizes: normalizeSizes(node.children.map(toSplitNode), node.sizes),
     }
-    case "split": {
-      if ((raw.direction !== "horizontal" && raw.direction !== "vertical") || !Array.isArray(raw.children) || raw.children.length !== 2) return null
-      const children = raw.children.map(parseNode)
-      if (children.some((child) => child === null)) return null
-      const parsedChildren = children.filter((child): child is SplitNode => child !== null)
-      const sizes = Array.isArray(raw.sizes) && raw.sizes.every((size) => typeof size === "number") ? raw.sizes : undefined
-      return { kind: "split", direction: raw.direction, children: parsedChildren, sizes: normalizeSizes(parsedChildren, sizes) }
-    }
-    default:
-      return null
-  }
-}
 
-export const parsePanelLayout = (raw: unknown): PanelLayout | null => {
-  if (!isRecord(raw) || raw.version !== CURRENT_LAYOUT_VERSION || typeof raw.focusedGroupId !== "string") return null
-  const root = parseNode(raw.root)
-  if (!root) return null
+export const parsePanelLayout = (raw: StoredPanelLayout): PanelLayout | null => {
+  const parsed = layoutSchema.safeParse(raw)
+  if (!parsed.success) return null
+  const root = toSplitNode(parsed.data.root)
   const groups = leafList(root)
   const groupIds = groups.map((leaf) => leaf.id)
   const tileIds = groups.flatMap((leaf) => leaf.tileIds)
-  if (new Set(groupIds).size !== groupIds.length || new Set(tileIds).size !== tileIds.length || !groupIds.includes(raw.focusedGroupId)) return null
-  return { version: CURRENT_LAYOUT_VERSION, root, focusedGroupId: raw.focusedGroupId }
+  if (new Set(groupIds).size !== groupIds.length || new Set(tileIds).size !== tileIds.length || !groupIds.includes(parsed.data.focusedGroupId)) return null
+  return { version: CURRENT_LAYOUT_VERSION, root, focusedGroupId: parsed.data.focusedGroupId }
 }
 
 const parseLayout = parsePanelLayout
 
-export const migrate = (raw: unknown, tabIds: string[]): PanelLayout => {
+export const migrate = (raw: StoredPanelLayout, tabIds: string[]): PanelLayout => {
   const fallback = (): PanelLayout => createSingleGroup(tabIds, first(tabIds, "migration needs at least one tab"))
   const parsed = parseLayout(raw)
   if (!parsed) return fallback()

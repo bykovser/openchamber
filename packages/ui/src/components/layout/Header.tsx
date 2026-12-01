@@ -83,7 +83,6 @@ export const Header: React.FC = () => {
   const layoutAnimationMs = useLayoutAnimationMs();
   const sessionTabsEnabled = useUIStore((state) => state.sessionTabsEnabled);
   const chatPanesSplit = useUIStore((state) => state.chatPaneLayout?.root.kind === 'split');
-
   const isNewSessionDraftOpen = useSessionUIStore((state) => Boolean(state.newSessionDraft?.open));
   const currentSessionId = useSessionUIStore((state) => state.currentSessionId);
   const currentGlobalSession = useGlobalSessionsStore(useShallow(React.useCallback(

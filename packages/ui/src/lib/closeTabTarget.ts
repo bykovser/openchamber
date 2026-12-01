@@ -42,7 +42,7 @@ const handleMove = (event: PointerEvent): void => {
 };
 
 const nodeAtCursor = (): Node | null => {
-  if (!lastPoint || typeof document.elementFromPoint !== 'function') return null;
+  if (!lastPoint) return null;
   const x = Math.min(Math.max(lastPoint.x, 0), Math.max(window.innerWidth - 1, 0));
   const y = Math.min(Math.max(lastPoint.y, 0), Math.max(window.innerHeight - 1, 0));
   return document.elementFromPoint(x, y);

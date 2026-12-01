@@ -33,7 +33,7 @@ import {
   resolveActiveContextPanelTabID,
   migrateLegacyContextTabId,
 } from './contextTabs';
-import { leaves, migrate, type PanelLayout } from '@/lib/workspace/tiling/splitTree';
+import { leaves, migrate, storedPanelLayoutSchema, type PanelLayout } from '@/lib/workspace/tiling/splitTree';
 import { renameZoneLayoutTabs, syncZoneLayouts, type ZoneLayouts } from '@/lib/workspace/tiling/zoneLayouts';
 
 const persistedPixelsSchema = z.number().finite().optional().catch(undefined);
@@ -294,7 +294,9 @@ export const moveContextPanelFileTabs = (
   if (current.layouts) {
     const layouts: ZoneLayouts = {};
     for (const [zone, layout] of Object.entries(current.layouts)) {
-      if (layout) layouts[zone as ContextZone] = renameZoneLayoutTabs(layout, renamed);
+      if (!layout) continue;
+      // SAFETY: ZoneLayouts only holds context zone keys.
+      layouts[zone as ContextZone] = renameZoneLayoutTabs(layout, renamed);
     }
     next = { ...next, layouts };
   }
@@ -363,15 +365,17 @@ export const sanitizeContextPanelByDirectory = (
     const resolvedTabId = resolveActiveContextPanelTabID(clampedTabs, resolvedActiveTabId);
     const zones = migrateZoneViews(candidate.zones, clampedTabs);
     const layouts: ZoneLayouts = {};
-    if (candidate.layouts && typeof candidate.layouts === 'object' && !Array.isArray(candidate.layouts)) {
-      const ids = clampedTabs.map((tab) => tab.id);
-      if (ids.length > 0) {
-        for (const zone of CONTEXT_ZONES) {
-          const raw = (candidate.layouts as Record<string, unknown>)[zone];
-          if (raw === undefined || raw === null) continue;
-          const layout: PanelLayout = migrate(raw, ids);
-          layouts[zone] = layout;
-        }
+    const storedLayouts = z.object({
+      left: storedPanelLayoutSchema.optional(),
+      right: storedPanelLayoutSchema.optional(),
+      bottom: storedPanelLayoutSchema.optional(),
+    }).safeParse(candidate.layouts);
+    const ids = clampedTabs.map((tab) => tab.id);
+    if (storedLayouts.success && ids.length > 0) {
+      for (const zone of CONTEXT_ZONES) {
+        const raw = storedLayouts.data[zone];
+        if (!raw) continue;
+        layouts[zone] = migrate(raw, ids);
       }
     }
     const touchedAt = typeof candidate.touchedAt === 'number' && Number.isFinite(candidate.touchedAt)

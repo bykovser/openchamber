@@ -50,6 +50,7 @@ describe('applyBranchSizes', () => {
   test('replaces the root branch sizes with normalized fractions', () => {
     const next = applyBranchSizes(root, [], [300, 100]);
     expect(next).not.toBe(root);
+    // SAFETY: applying root sizes returns a split branch, the test builds one.
     expect((next as SplitBranch).sizes).toEqual([0.75, 0.25]);
   });
 
@@ -59,10 +60,13 @@ describe('applyBranchSizes', () => {
     const sibling = leaf('e');
     const tree: SplitBranch = { kind: 'split', direction: 'horizontal', children: [sibling, nested], sizes: [0.5, 0.5] };
 
+    // SAFETY: resizing a nested split branch returns the same split shape.
     const next = applyBranchSizes(tree, [1], [1, 3]) as SplitBranch;
     expect(next).not.toBe(tree);
     expect(next.children[0]).toBe(sibling); // untouched sibling reused
+    // SAFETY: the test only builds splits below the root.
     expect((next.children[1] as SplitBranch).sizes).toEqual([0.25, 0.75]);
+    // SAFETY: the nested split keeps its own children.
     expect((next.children[1] as SplitBranch).children[0]).toBe(nestedChild); // deep leaf reused
   });
 

@@ -7,8 +7,7 @@ import type { useConfigStore } from '@/stores/useConfigStore';
 import { trackerPresentation } from '@/lib/trackers/presentation';
 import type { TrackerDescriptor } from '@/lib/trackers/types';
 import type { ChangeRequestTerm, SourceControlProviderDescriptor } from '@/lib/source-control/providers/descriptor';
-import type { SettingsPageSlug, SettingsRuntimeContext } from './metadata';
-import { getSettingsPageMeta } from './metadata';
+import { getSettingsPageMeta, type SettingsPageSlug, type SettingsRuntimeContext } from './metadata';
 import { OPENCHAMBER_TOOLS_SEARCH_ITEMS } from './search-openchamber-tools';
 import { CHAT_ACTIVITY_SEARCH_ITEMS } from './search-chat-activity';
 import { CHAT_SENDING_SEARCH_ITEMS } from './search-chat-sending';
@@ -314,14 +313,7 @@ const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     keywords: ['session', 'tabs', 'header', 'working set'],
     isAvailable: (ctx) => !ctx.isMobile && !ctx.isVSCode,
   },
-  {
-    id: 'appearance.panel-tiling',
-    page: 'general',
-    titleKey: 'settings.openchamber.visual.field.panelTiling',
-    descriptionKey: 'settings.openchamber.visual.field.panelTilingInfo',
-    keywords: ['panel', 'zone', 'split', 'pane', 'divider', 'layout', 'drag'],
-    isAvailable: (ctx) => !ctx.isMobile && !ctx.isVSCode,
-  },
+  { id: 'appearance.panel-tiling', page: 'general', titleKey: 'settings.openchamber.visual.field.panelTiling', descriptionKey: 'settings.openchamber.visual.field.panelTilingInfo', keywords: ['panel', 'zone', 'split', 'pane', 'divider', 'layout', 'drag'], isAvailable: (ctx) => !ctx.isMobile && !ctx.isVSCode },
   {
     id: 'appearance.terminal-quick-keys',
     page: 'general',

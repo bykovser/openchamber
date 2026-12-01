@@ -133,6 +133,11 @@ pane. Chat tiles one pinned `ChatView` per tab.
   renders through the same path, so a tiled zone always has a pane to close and
   never a zone-wide close button in its strip: closing the last pane takes the
   zone down, closing one of several moves its tabs to the neighbour.
+- `ContextPanel` stays a composition root: `tiling/ContextZonePanes.tsx` renders
+  the tiled leaves, `contextPanelTabs.ts` labels tabs, `ContextPanelTabIcon.tsx`
+  draws their icons, and `useContextZoneShortcuts` (`packages/ui/src/hooks`)
+  registers the close-tab and new-tab targets. This keeps the panel under the
+  changed-files size cap and its effects out of components.
 - `zoneHosts` keys body and toolbar hosts by `${zone}:${group}`; `MovablePane`
   moves each keep-alive pane into the host of the group that owns its active
   tab. `ContextSurfacePanes` resolves the group per tab and hides a pane when
@@ -513,3 +518,24 @@ chat, and touch retains scrolling and opens pinned tabs without double-click.
 Each row owns menu state so opening one menu leaves sibling renders unchanged.
 Git path and directory marks are indexed per status update so rendering each
 node does constant work, even in deeply expanded repositories.
+
+## Chat panes
+
+`ChatPanes.tsx` composes the chat's tiled panes and owns no effects: the pane's
+close-tab and new-tab targets live in `lib/workspace/chatTiling/useChatPaneTargets`,
+the store write of the derived layout in `useChatPaneLayoutSync`, and the
+`data-tile-dragging` attribute of a session-dock drag in `useDockDragAttribute`.
+The hooks keep the dependencies of the work they replaced; the component only
+calls them. The attribute mirrors what `PaneDragProvider` does for a tile drag,
+because both drags move the same panes and share one CSS rule.
+
+### Why touch docking arms on the first move after the hold
+
+A session tab docks on a touch hold of 280 ms; a move of 8 px before that is a
+swipe and cancels the gesture. The arming reads the time recorded on
+`pointerdown` in the next `pointermove` instead of scheduling a timer: before the
+hold the code cancels on the 8 px threshold, after it the same event starts the
+drag, so a quick swipe still scrolls the strip and a hold still anchors the
+session. A pointer that never moves never arms, which is the one case a timer
+covered and no drop could follow anyway.
+

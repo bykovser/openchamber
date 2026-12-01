@@ -17,23 +17,29 @@ import { TileDragContext, type TileDragState, type TileDropTarget } from './tile
 import { dropTargetAt, sameDropTarget, type Pointer } from './paneDrop';
 import { resolveTileDrop } from './resolveTileDrop';
 
-type DropData = Record<string, unknown> | undefined;
+type DropData = {
+  type?: string;
+  groupId?: string;
+  anchor?: string;
+  tileId?: string;
+  index?: number;
+};
 
 const SPLIT_ANCHORS: readonly SplitAnchor[] = ['left', 'right', 'top', 'bottom'];
 
-const isSplitAnchor = (value: unknown): value is SplitAnchor =>
-  typeof value === 'string' && (SPLIT_ANCHORS as readonly string[]).includes(value);
+const isSplitAnchor = (value: string | undefined): value is SplitAnchor =>
+  SPLIT_ANCHORS.some((anchor) => anchor === value);
 
 const toDropTarget = (data: DropData) => {
-  if (!data || typeof data.groupId !== 'string') return null;
-  const groupId = data.groupId;
+  const groupId = data?.groupId;
+  if (!groupId) return null;
   switch (data.type) {
     case 'anchor':
       return isSplitAnchor(data.anchor) ? { kind: 'anchor' as const, groupId, anchor: data.anchor } : null;
     case 'strip':
       return { kind: 'strip' as const, groupId };
     case 'tab':
-      return typeof data.tileId === 'string' && typeof data.index === 'number'
+      return data.tileId !== undefined && data.index !== undefined
         ? { kind: 'tab' as const, groupId, tileId: data.tileId, index: data.index }
         : null;
     default:
@@ -119,8 +125,9 @@ export const PaneDragProvider: React.FC<PaneDragProviderProps> = ({
     reset();
 
     const tileId = String(event.active.id);
-    const activeData = event.active.data.current as Record<string, unknown> | undefined;
-    const activeGroupId = typeof activeData?.groupId === 'string' ? activeData.groupId : null;
+    // SAFETY: tab drag data is registered by the sortable strip in this module.
+    const activeData = event.active.data.current as DropData | undefined;
+    const activeGroupId = activeData?.groupId ?? null;
     if (!activeGroupId) return;
 
     if (target && canSplit(tileId)) {
@@ -132,6 +139,7 @@ export const PaneDragProvider: React.FC<PaneDragProviderProps> = ({
       return;
     }
 
+    // SAFETY: droppable data is registered by this module's strip and anchors.
     const over = toDropTarget(event.over?.data.current as DropData);
     const result = resolveTileDrop({ activeTileId: tileId, activeGroupId, over });
     if (!result) return;

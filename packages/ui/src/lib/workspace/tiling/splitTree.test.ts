@@ -18,9 +18,9 @@ import {
   type PanelLayout,
   type SplitBranch,
   type SplitNode,
+  type StoredPanelLayout,
   type TabGroupLeaf,
 } from "./splitTree"
-
 const leaves = (node: SplitNode): TabGroupLeaf[] => {
   switch (node.kind) {
     case "group":
@@ -212,14 +212,16 @@ describe("split tree", () => {
     ]
 
     for (const raw of cases) {
-      expect(migrate(raw, ["a", "b"])).toEqual(createSingleGroup(["a", "b"], "a"))
+      // SAFETY: every case is persisted JSON the schema has to reject or repair.
+      expect(migrate(raw as StoredPanelLayout, ["a", "b"])).toEqual(createSingleGroup(["a", "b"], "a"))
     }
   })
 
   test("migrate accepts valid layout then reconciles tab ids", () => {
     const input = splitTwoGroups()
 
-    const result = migrate(input, ["a", "c", "d"])
+    // SAFETY: a layout built by this module is exactly what the stored schema parses.
+    const result = migrate(input as StoredPanelLayout, ["a", "c", "d"])
 
     expect(leaves(result.root).map((leaf) => leaf.tileIds)).toEqual([["a"], ["c", "d"]])
     assertInvariants(result, ["a", "c", "d"])
@@ -237,8 +239,10 @@ describe("split tree", () => {
     const input = splitTwoGroups()
     if (input.root.kind !== "split") throw new TypeError("Expected split")
 
-    const equal = migrate({ ...input, root: { ...input.root, sizes: [0, -1] } }, ["a", "b", "c"])
-    const proportional = migrate({ ...input, root: { ...input.root, sizes: [2, 6] } }, ["a", "b", "c"])
+    // SAFETY: a layout built by this module is exactly what the stored schema parses.
+    const equal = migrate({ ...input, root: { ...input.root, sizes: [0, -1] } } as StoredPanelLayout, ["a", "b", "c"])
+    // SAFETY: same layout shape, only the sizes differ.
+    const proportional = migrate({ ...input, root: { ...input.root, sizes: [2, 6] } } as StoredPanelLayout, ["a", "b", "c"])
 
     expect(equal.root.kind === "split" ? equal.root.sizes : []).toEqual([0.5, 0.5])
     expect(proportional.root.kind === "split" ? proportional.root.sizes : []).toEqual([0.25, 0.75])
@@ -264,7 +268,8 @@ describe("split tree", () => {
 
     expect(deserialize(JSON.stringify(nonBinary))).toBeNull()
 
-    const migrated = migrate(nonBinary, ["a", "b", "c"])
+    // SAFETY: a three-child split is persisted JSON the schema has to reject.
+    const migrated = migrate(nonBinary as StoredPanelLayout, ["a", "b", "c"])
     expect(migrated.root.kind).toBe("group")
     expect(migrated.root.kind === "group" ? migrated.root.tileIds : []).toEqual(["a", "b", "c"])
     assertInvariants(migrated, ["a", "b", "c"])
@@ -287,7 +292,7 @@ describe("split tree", () => {
     return node
   }
 
-  const nestedFourRegion = (): { layout: PanelLayout; untouchedSplit: SplitNode; changedSplit: SplitNode } => {
+  const nestedFourRegion = () => {
     const l1 = splitLeaf(createSingleGroup(["a", "b", "c", "d"], "a"), "group-1", "b", "right")
     const l2 = splitLeaf(l1, "group-2", "c", "bottom")
     const l3 = splitLeaf(l2, "group-1", "d", "right")

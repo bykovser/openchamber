@@ -10,19 +10,21 @@ type PendingDrag = {
   startY: number;
   pointerId: number;
   pointerType: string;
+  pressedAt: number;
   started: boolean;
   begun: boolean;
-  timer: number | null;
 };
 
 type PointerHandlers = { move: (event: PointerEvent) => void; up: (event: PointerEvent) => void; cancel: () => void; key: (event: KeyboardEvent) => void };
 
+type SessionDockDragHandle = {
+  onPointerDown: (event: React.PointerEvent) => void;
+};
+
 export const useSessionDockDrag = (
   session: SessionDockSession,
   options?: { enabled?: boolean },
-): {
-  onPointerDown: (event: React.PointerEvent) => void;
-} => {
+): SessionDockDragHandle => {
   const enabledRef = React.useRef(options?.enabled ?? true);
   enabledRef.current = options?.enabled ?? true;
   const sessionRef = React.useRef(session);
@@ -41,7 +43,6 @@ export const useSessionDockDrag = (
       handlers.current = null;
     }
     const state = pending.current;
-    if (state?.timer) window.clearTimeout(state.timer);
     pending.current = null;
     if (state?.begun && useSessionDockStore.getState().session) useSessionDockStore.getState().cancel();
   }, []);
@@ -52,14 +53,16 @@ export const useSessionDockDrag = (
       if (!state || event.pointerId !== state.pointerId) return;
       const distance = Math.hypot(event.clientX - state.startX, event.clientY - state.startY);
       if (!state.started) {
-        if (distance < DRAG_THRESHOLD_PX) return;
         if (state.pointerType === 'touch') {
-          detach();
+          if (performance.now() - state.pressedAt < TOUCH_HOLD_MS) {
+            if (distance >= DRAG_THRESHOLD_PX) detach();
+            return;
+          }
+        } else if (distance < DRAG_THRESHOLD_PX) {
           return;
         }
         state.started = true;
         state.begun = true;
-        if (state.timer) window.clearTimeout(state.timer);
         useSessionDockStore.getState().begin(sessionRef.current);
       }
       useSessionDockStore.getState().track({ x: event.clientX, y: event.clientY });
@@ -93,29 +96,18 @@ export const useSessionDockDrag = (
   const onPointerDown = React.useCallback((event: React.PointerEvent) => {
     if (!enabledRef.current) return;
     if (event.button !== 0) return;
-    if ((event.target as HTMLElement | null)?.closest('button, a, input, textarea, select')) return;
+    if (event.target instanceof Element && event.target.closest('button, a, input, textarea, select')) return;
     if (pending.current) detach();
     pending.current = {
       startX: event.clientX,
       startY: event.clientY,
       pointerId: event.pointerId,
       pointerType: event.pointerType,
+      pressedAt: performance.now(),
       started: false,
       begun: false,
-      timer: null,
     };
     attach();
-    if (event.pointerType === 'touch') {
-      const state = pending.current;
-      state.timer = window.setTimeout(() => {
-        if (pending.current !== state) return;
-        state.timer = null;
-        state.started = true;
-        state.begun = true;
-        useSessionDockStore.getState().begin(sessionRef.current);
-        useSessionDockStore.getState().track({ x: state.startX, y: state.startY });
-      }, TOUCH_HOLD_MS);
-    }
   }, [attach, detach]);
 
   React.useEffect(() => detach, [detach]);

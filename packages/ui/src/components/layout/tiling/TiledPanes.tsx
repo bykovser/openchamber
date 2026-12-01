@@ -36,6 +36,7 @@ export const TiledPanes: React.FC<TiledPanesProps> = ({ layout, onResize, render
     );
   }, [onResize, renderLeaf]);
 
+  // SAFETY: CSS custom properties are valid style keys but not in the CSSProperties type.
   const cssVars = {
     '--separator-border': 'transparent',
     '--focus-border': 'var(--primary-base)',

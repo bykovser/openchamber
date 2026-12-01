@@ -89,8 +89,7 @@ describe('close tab target', () => {
 
     const under = (node: Element): void => {
       document.elementFromPoint = () => node;
-      const move = new Event('pointermove') as Event & { clientX: number; clientY: number };
-      Object.assign(move, { clientX: 5, clientY: 5 });
+      const move: Event & { clientX: number; clientY: number } = Object.assign(new Event('pointermove'), { clientX: 5, clientY: 5 });
       window.dispatchEvent(move);
     };
 

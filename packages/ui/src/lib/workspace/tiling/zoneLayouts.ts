@@ -90,7 +90,7 @@ export const withZoneLayout = <P extends PanelWithLayouts>(
   layout: PanelLayout | null,
   options?: { open?: boolean },
 ): P => {
-  const layouts: ZoneLayouts = { ...panel.layouts };
+  const layouts = { ...panel.layouts };
   if (layout) layouts[zone] = layout;
   else delete layouts[zone];
   const view = getZoneView(panel, zone);

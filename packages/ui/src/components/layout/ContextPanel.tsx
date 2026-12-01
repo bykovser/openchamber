@@ -3,17 +3,11 @@ import { ReceivedPagesTab } from '@/components/chat/sharePages/received/Received
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatShortcutForDisplay } from '@/lib/shortcuts';
 
-import { FileTypeIcon } from '@/components/icons/FileTypeIcon';
-import { DiffViewIcon } from '@/components/icons/DiffIcon';
 import { Button } from '@/components/ui/button';
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu';
 import { SortableTabsStrip } from '@/components/ui/sortable-tabs-strip';
 import { PullRequestView } from '@/components/views/PullRequestView';
 import { TrackerItemView } from '@/components/views/TrackerItemView';
-import { trackerTargetOfUrl } from '@/components/sourceBoard/openTrackerItem';
-import { type RepositoryUrlMatcher, useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
-import { type TrackerUrlMatcher, useTrackerUrlMatcher } from '@/lib/trackers/matchTrackerUrl';
-import { trackerPresentation } from '@/lib/trackers/presentation';
 import { isBrowserClientRuntime, isDesktopShell } from '@/lib/desktop';
 import { getDisambiguatingFolders } from '@/lib/path-utils';
 import { getRelativePathLabel } from './contextPanelPaths';
@@ -27,37 +21,21 @@ import { WorkflowsPanel } from '@/components/chat/workflows/WorkflowsPanel';
 import { SubagentsPanel } from '@/components/chat/subagents/SubagentsPanel';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { useRepositoryReferenceProvider } from '@/components/references/referenceSources';
-import { useGuestSurfaces, useGuestTabsInScope } from '@/hooks/useGuestSurfaces';
+import { useGuestTabsInScope } from '@/hooks/useGuestSurfaces';
 import { cn, getRevealLabelKey } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
 import { useBrowserFaviconStore } from '@/stores/useBrowserFaviconStore';
-import { useTrackedRecords } from '@/stores/useTrackedItemsStore';
-import { repositoryStateLook } from '@/components/references/referencePickerItems';
-import { repositoryThread, workItem } from '@/lib/trackedItems/fromLinks';
-import { useTrackedItems } from '@/lib/trackedItems/interest';
-import type { TrackedItem, TrackedItemState } from '@/lib/trackedItems/model';
-import { trackerStateGlyph } from '@/lib/trackers/stateLook';
-import { isTrackerBranchTab, useUIStore, type ContextPanelMode } from '@/stores/useUIStore';
+import { isTrackerBranchTab, useUIStore } from '@/stores/useUIStore';
 import type { ContextPanelTab } from '@/stores/ui/types';
 import { openSession } from '@/lib/router/openSessionFromRoute';
 import { focusedGroupLeaf } from '@/lib/workspace/tiling/splitTree';
 import { resolveZoneLayout } from '@/lib/workspace/tiling/zoneLayouts';
-import { ZoneTiled } from './tiling/ZoneTiled';
-import { ZoneLeaf } from './tiling/ZoneLeaf';
+import { ContextZonePanes } from './tiling/ContextZonePanes';
 import { useContextZoneCloseAction } from './useContextZoneCloseAction';
 import { useGitStatus } from '@/stores/useGitStore';
 import { useChildStoreManager } from '@/sync/sync-context';
-import { useSessionTurnActivity } from '@/sync/global-session-status';
-import { SessionActivityIndicator } from '@/components/session/SessionActivityIndicator';
 import { ContextPanelContent } from './ContextSidebarTab';
-import { browserUrlLabel } from '@/lib/browser/url';
 import { Icon } from "@/components/icon/Icon";
-import type { IconName } from "@/components/icon/icons";
-import { GuestIcon } from './GuestRailIcon';
-import { useGuestsStore } from '@/lib/guests/store';
-import { FALLBACK_GUEST_ICON } from '@/lib/guests/icon';
-import { isPluginContextPanelMode, pluginIdFromMode } from '@/lib/surfaces/modes';
-import { CONTEXT_SURFACES } from '@/lib/surfaces/registry';
 import { beginLayoutAnimation, cancelWhenLayoutSettled, holdLayoutAnimation, LAYOUT_ANIMATION_EASING, runWhenLayoutSettled } from '@/lib/layoutAnimation';
 import { useLayoutAnimationMs } from '@/hooks/useLayoutAnimationMs';
 import { WORK_STATUS_COLUMN_WIDTH } from '@/components/chat/work-status/useWorkStatusVisibility';
@@ -67,7 +45,7 @@ import { changeRequestCopy } from '@/lib/source-control/changeRequestCopy';
 import { useChangeRequestTerm } from '@/lib/source-control/providers/registry';
 import { ContextPanelHeaderSlotProvider } from './contextPanelHeaderSlot';
 import { CLOSED_ZONE_VIEW, CONTEXT_ZONE_DEFAULT_WIDTH, getZoneView, isZoneShown, resolveZoneActiveTab, sideZoneWidth, zoneOfMode, type ContextZone } from '@/lib/workspace/zones';
-import { registerCloseTabTarget, registerNewTabTarget } from '@/lib/closeTabTarget';
+import { useContextZoneShortcuts } from '@/hooks/useContextZoneShortcuts';
 import { useClosingZoneTab } from './useClosingZoneTab';
 import { ZoneMoveMenuItems } from './ZoneMoveMenuItems';
 import { beginZoneDrag, cancelZoneDrag, finishZoneDrag, startZoneDragGesture, updateZoneDrag } from './zoneDrag';
@@ -76,12 +54,11 @@ import { useOpenWhenSettled } from './useOpenUntilSettled';
 import { isZoneExposed } from './zoneInteractiveContext';
 import { DockedPanelSurfaceContext } from '@/hooks/usePageColors';
 import { ContextZoneWindowButtons } from './ContextZoneWindowButtons';
-import { REPOSITORY_KIND_ICONS } from '@/components/references/referencePickerItems';
+import { CONTEXT_TAB_LABEL_MAX_CHARS, getModeLabel, getTabLabel, truncateTabLabel, type TranslateFn } from './contextPanelTabs';
+import { TabIcon } from './ContextPanelTabIcon';
 
 const CONTEXT_PANEL_MIN_WIDTH = 320;
 const CONTEXT_CHAT_MIN_WIDTH = 320;
-const CONTEXT_TAB_LABEL_MAX_CHARS = 24;
-type TranslateFn = ReturnType<typeof useI18n>['t'];
 
 const normalizeDirectoryKey = (value: string): string => {
   if (!value) return '';
@@ -115,185 +92,6 @@ const maxPanelWidth = (availableWidth: number | null): number => {
   return Math.max(CONTEXT_PANEL_MIN_WIDTH, availableWidth - CONTEXT_CHAT_MIN_WIDTH);
 };
 
-const getModeLabel = (
-  mode: ContextPanelMode,
-  t: TranslateFn
-): string => {
-  if (isPluginContextPanelMode(mode)) {
-    const guest = useGuestsStore.getState().guests.find((entry) => entry.id === pluginIdFromMode(mode));
-    return guest?.name ?? t('contextRail.surface.plugin');
-  }
-  return t(CONTEXT_SURFACES.find((surface) => surface.mode === mode)?.labelKey ?? 'contextPanel.mode.context');
-};
-
-const getFileNameFromPath = (path: string | null): string | null => {
-  if (!path) {
-    return null;
-  }
-
-  const normalized = path.replace(/\\/g, '/').trim();
-  if (!normalized) {
-    return null;
-  }
-
-  const segments = normalized.split('/').filter(Boolean);
-  if (segments.length === 0) {
-    return normalized;
-  }
-
-  return segments[segments.length - 1] || null;
-};
-
-const getTabLabel = (
-  tab: { mode: ContextPanelMode; label: string | null; targetPath: string | null; dedupeKey?: string; sessionTitleFallback?: string | null; stagedDiff?: boolean },
-  sessionTitleById: ReadonlyMap<string, string>,
-  t: TranslateFn
-): string => {
-  if (tab.mode === 'chat') {
-    const sessionID = getSessionIDFromDedupeKey(tab.dedupeKey);
-    if (sessionID) {
-      const sessionTitle = sessionTitleById.get(sessionID)?.trim();
-      if (sessionTitle) {
-        return sessionTitle;
-      }
-    }
-
-    const sessionTitleFallback = tab.sessionTitleFallback?.trim();
-    if (sessionTitleFallback) {
-      return sessionTitleFallback;
-    }
-
-    return t('contextPanel.mode.chat');
-  }
-
-  if (tab.mode === 'browser') {
-    return browserUrlLabel(tab.targetPath ?? '') || tab.label || t('contextPanel.mode.browser');
-  }
-
-  if (tab.label) {
-    return tab.label;
-  }
-
-  if (tab.mode === 'file') {
-    return getFileNameFromPath(tab.targetPath) || t('contextPanel.mode.files');
-  }
-
-  if (tab.mode === 'diff') {
-    return t('contextPanel.mode.diff');
-  }
-
-  return getModeLabel(tab.mode, t);
-};
-
-const ContextGuestIcon: React.FC<{ mode: ContextPanelMode }> = ({ mode }) => {
-  const surfaces = useGuestSurfaces();
-  const surface = surfaces.find((entry) => entry.mode === mode);
-  return <GuestIcon icon={surface?.icon ?? FALLBACK_GUEST_ICON} iconSrc={surface?.iconSrc} className="h-3.5 w-3.5" />;
-};
-
-const ChatTabIcon: React.FC<{ sessionId: string }> = ({ sessionId }) => {
-  const activity = useSessionTurnActivity(sessionId);
-  return activity
-    ? <SessionActivityIndicator state={activity} className="h-3.5 w-3.5" />
-    : <Icon name="chat-4" className="h-3.5 w-3.5" />;
-};
-
-const NO_TRACKED: TrackedItem[] = [];
-
-const trackedItemOfLink = (url: string, urls: RepositoryUrlMatcher, trackerUrls: TrackerUrlMatcher): TrackedItem | null => {
-  const tracker = trackerUrls(url);
-  if (tracker) return workItem(tracker.provider, tracker.identifier);
-  const thread = urls.match(url);
-  return thread ? repositoryThread(thread.kind, thread) : null;
-};
-
-const trackedStateLook = (record: TrackedItemState | null): { icon: IconName; color: string } | null => {
-  switch (record?.type) {
-    case 'pull':
-      return record.state ? repositoryStateLook({ kind: 'pull', state: record.state.state, draft: record.state.draft }, record.state) : null;
-    case 'issue':
-      return record.state ? repositoryStateLook({ kind: 'issue', state: record.state.state }, null) : null;
-    case 'discussion':
-      return record.state ? repositoryStateLook({ kind: 'discussion', state: record.state.state, answered: record.state.answered }, null) : null;
-    case 'work-item':
-      return record.state ? trackerStateGlyph(record.state.state.category) : null;
-    default:
-      return null;
-  }
-};
-
-const TrackerTabIcon: React.FC<{ url: string | null; active: boolean; visible: boolean }> = ({ url, active, visible }) => {
-  const urls = useRepositoryUrlMatcher();
-  const trackerUrls = useTrackerUrlMatcher();
-  const tracked = React.useMemo(() => (url ? trackedItemOfLink(url, urls, trackerUrls) : null), [trackerUrls, url, urls]);
-  const followed = React.useMemo(() => (tracked ? [tracked] : []), [tracked]);
-  useTrackedItems(visible ? followed : NO_TRACKED);
-  const look = trackedStateLook(useTrackedRecords(followed)[0] ?? null);
-  const target = url ? trackerTargetOfUrl(url, urls, trackerUrls) : null;
-  if (target && look) {
-    return <Icon name={look.icon} className="h-3.5 w-3.5" style={active ? undefined : { color: look.color }} />;
-  }
-  const name: IconName = !target ? 'git-branch'
-    : target.source === 'tracker' ? trackerPresentation(target.provider).icon
-      : REPOSITORY_KIND_ICONS[target.kind];
-  return <Icon name={name} className="h-3.5 w-3.5" />;
-};
-
-const getTabIcon = (
-  tab: { mode: ContextPanelMode; targetPath: string | null; dedupeKey?: string },
-  faviconByOrigin: Record<string, string> = {},
-  active = true,
-  visible = true,
-): React.ReactNode | undefined => {
-  if (tab.mode === 'file') {
-    return tab.targetPath
-      ? <FileTypeIcon filePath={tab.targetPath} className="h-3.5 w-3.5" />
-      : undefined;
-  }
-
-  if (tab.mode === 'diff') {
-    return <DiffViewIcon className="h-3.5 w-3.5" />;
-  }
-
-  if (tab.mode === 'pr') {
-    return <TrackerTabIcon url={tab.targetPath} active={active} visible={visible} />;
-  }
-
-  if (tab.mode === 'notes') {
-    return <Icon name="sticky-note" className="h-3.5 w-3.5" />;
-  }
-
-  if (tab.mode === 'chat') {
-    const sessionId = getSessionIDFromDedupeKey(tab.dedupeKey);
-    return sessionId
-      ? <ChatTabIcon sessionId={sessionId} />
-      : <Icon name="chat-4" className="h-3.5 w-3.5" />;
-  }
-
-  if (isPluginContextPanelMode(tab.mode)) {
-    return <ContextGuestIcon mode={tab.mode} />;
-  }
-
-  if (tab.mode === 'browser') {
-    const icon = browserFaviconFor(tab.targetPath ?? '', faviconByOrigin);
-    return icon
-      ? <img src={icon} alt="" aria-hidden="true" className="h-3.5 w-3.5 rounded-[3px] object-contain" />
-      : <Icon name="global" className="h-3.5 w-3.5" />;
-  }
-
-  const surface = CONTEXT_SURFACES.find((entry) => entry.mode === tab.mode);
-  return surface ? <Icon name={surface.icon} className="h-3.5 w-3.5" /> : undefined;
-};
-
-
-const browserFaviconFor = (url: string, faviconByOrigin: Record<string, string>): string => {
-  try {
-    return faviconByOrigin[new URL(url).origin] ?? '';
-  } catch {
-    return '';
-  }
-};
-
 const useSessionTitleMap = (sessionIDs: readonly string[]): ReadonlyMap<string, string> => {
   const childStores = useChildStoreManager();
   const snapshotRef = React.useRef<ReadonlyMap<string, string>>(EMPTY_SESSION_TITLE_MAP);
@@ -318,15 +116,6 @@ const useSessionTitleMap = (sessionIDs: readonly string[]): ReadonlyMap<string, 
     }, [childStores]),
     () => EMPTY_SESSION_TITLE_MAP,
   );
-};
-
-
-const truncateTabLabel = (value: string, maxChars: number): string => {
-  if (value.length <= maxChars) {
-    return value;
-  }
-
-  return `${value.slice(0, maxChars - 3)}...`;
 };
 
 
@@ -751,7 +540,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
         id: tab.id,
         label,
         labelFolder: tab.mode === 'file' ? fileFolders.get(tabPathLabel) : undefined,
-        icon: getTabIcon(tab, faviconByOrigin, tab.id === activeID, open),
+        icon: <TabIcon tab={tab} faviconByOrigin={faviconByOrigin} active={tab.id === activeID} visible={open} />,
         title: tabPathLabel ? `${rawLabel}: ${tabPathLabel}` : rawLabel,
         closeLabel: t('contextPanel.tab.closeTabAria', { label }),
         closeShortcut: tab.id === activeID && isDesktopShell() ? formatShortcutForDisplay('mod+w', '') : undefined,
@@ -814,15 +603,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const shortcutClosableTabId = isOpen && activeTab && !editorClosesTab
     ? activeTab.id
     : null;
-  React.useEffect(() => {
-    if (!directoryKey || !shortcutClosableTabId) return;
-    return registerCloseTabTarget(() => closeContextPanelTab(directoryKey, shortcutClosableTabId), panelRef);
-  }, [closeContextPanelTab, directoryKey, shortcutClosableTabId]);
-
-  React.useEffect(() => {
-    if (!directoryKey || !isOpen) return;
-    return registerNewTabTarget(() => openNewContextBrowserTab(directoryKey), panelRef);
-  }, [directoryKey, isOpen, openNewContextBrowserTab]);
+  useContextZoneShortcuts(directoryKey, isOpen, shortcutClosableTabId, closeContextPanelTab, openNewContextBrowserTab, panelRef);
 
   const closeContextPanelTabs = useUIStore((state) => state.closeContextPanelTabs);
   const renderTabContextMenu = React.useCallback(
@@ -1076,7 +857,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
       ) : (
         <>
         <div className="flex min-w-0 flex-1 items-center gap-1.5 px-3 group-has-[[data-context-panel-toolbar]]/panel-header:hidden">
-          {activeTab ? getTabIcon(activeTab, faviconByOrigin) : null}
+          {activeTab ? <TabIcon tab={activeTab} faviconByOrigin={faviconByOrigin} /> : null}
           <span className="truncate typography-ui-label text-foreground">
             {activeTab ? getModeLabel(activeTab.mode, tabT) : null}
           </span>
@@ -1193,53 +974,19 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
       >
       <DockedPanelSurfaceContext.Provider value>
       {isTiled && zoneLayout ? (
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          <ZoneTiled
-            directoryKey={directoryKey}
-            zone={zone}
-            layout={zoneLayout}
-            tabsById={tabsById}
-            renderLeaf={(group) => {
-              const leafTabs = group.tileIds
-                .map((id) => tabsById.get(id))
-                .filter((tab): tab is ContextPanelTab => Boolean(tab));
-              const leafActiveTab = leafTabs.find((tab) => tab.id === group.activeTileId) ?? leafTabs[leafTabs.length - 1] ?? null;
-              const items = buildTabItemsFor(leafTabs, leafActiveTab?.id ?? null, true);
-              const focused = zoneLayout.focusedGroupId === group.id;
-              return (
-                <ZoneLeaf
-                  key={group.id}
-                  zone={zone}
-                  group={group}
-                  activeTab={leafActiveTab}
-                  items={items}
-                  isFocused={focused}
-                  inline={isInlineTab(leafActiveTab)}
-                  zoneActions={focused ? zoneActions : undefined}
-                  onClosePane={() => handleClosePane(group.id)}
-                  closePaneLabel={closeButtonLabel}
-                  onSelect={(tabID) => {
-                    if (directoryKey) setActiveContextPanelTab(directoryKey, tabID);
-                  }}
-                  onClose={(tabID) => {
-                    if (directoryKey) closeContextPanelTab(directoryKey, tabID);
-                  }}
-                  onReorder={(activeTabID, overTabID) => {
-                    if (directoryKey) reorderContextPanelTabs(directoryKey, activeTabID, overTabID);
-                  }}
-                  onDoubleClickTab={(tabID) => {
-                    if (directoryKey) pinContextPanelTab(directoryKey, tabID);
-                  }}
-                  onFocus={() => {
-                    if (directoryKey && leafActiveTab) setActiveContextPanelTab(directoryKey, leafActiveTab.id);
-                  }}
-                  renderInline={renderInline}
-                  tabContextMenu={renderTabContextMenu}
-                />
-              );
-            }}
-          />
-        </div>
+        <ContextZonePanes
+          directoryKey={directoryKey}
+          zone={zone}
+          layout={zoneLayout}
+          tabsById={tabsById}
+          buildTabItemsFor={buildTabItemsFor}
+          isInlineTab={isInlineTab}
+          zoneActions={zoneActions}
+          closePaneLabel={closeButtonLabel}
+          renderInline={renderInline}
+          tabContextMenu={renderTabContextMenu}
+          onClosePane={handleClosePane}
+        />
       ) : (
         <>
           {header}
