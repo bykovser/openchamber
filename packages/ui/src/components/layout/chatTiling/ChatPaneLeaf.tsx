@@ -60,7 +60,6 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
     tileIds: group.tileIds,
     sessionsById,
     showDraft,
-    onFocus,
   });
 
   const tabIdList = React.useMemo(() => tabs.map((tab) => tab.id), [tabs]);

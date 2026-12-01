@@ -10,6 +10,7 @@ import type { TabGroupLeaf } from '@/lib/workspace/tiling/splitTree';
 import { SplitAnchors } from '@/lib/workspace/tiling/SplitAnchors';
 import { setZoneBodyByKey, setZoneHeaderSlotByKey, zoneHostKey } from '../zoneHosts';
 import { useTileDragState } from '@/lib/workspace/tiling/tileDragContext';
+import { useAreaNewTabTarget } from '@/hooks/useAreaNewTabTarget';
 
 type ZoneLeafProps = {
   zone: ContextZone;
@@ -19,6 +20,7 @@ type ZoneLeafProps = {
   isFocused: boolean;
   inline: boolean;
   zoneActions?: React.ReactNode;
+  onNewTab?: () => void;
   onClosePane?: () => void;
   closePaneLabel?: string;
   onSelect: (tabID: string) => void;
@@ -44,6 +46,7 @@ export const ZoneLeaf: React.FC<ZoneLeafProps> = ({
   isFocused,
   inline,
   zoneActions,
+  onNewTab,
   onClosePane,
   closePaneLabel,
   onSelect,
@@ -56,6 +59,8 @@ export const ZoneLeaf: React.FC<ZoneLeafProps> = ({
 }) => {
   const hostKey = zoneHostKey(zone, group.id);
   const [headerSlot, setHeaderSlot] = React.useState<HTMLElement | null>(null);
+  const leafRef = React.useRef<HTMLDivElement | null>(null);
+  useAreaNewTabTarget(onNewTab, leafRef);
   const { activeTileId, canSplitActive, dropTarget } = useTileDragState();
   const dropHere = dropTarget?.groupId === group.id ? dropTarget.target : null;
   const showSplitAnchors = activeTileId !== null
@@ -78,6 +83,7 @@ export const ZoneLeaf: React.FC<ZoneLeafProps> = ({
 
   return (
     <div
+      ref={leafRef}
       data-context-tile-wrapper={group.id}
       data-context-group={group.id}
       data-region-focused={isFocused ? 'true' : undefined}

@@ -45,6 +45,7 @@ export const ContextZonePanes: React.FC<ContextZonePanesProps> = ({
   const closeContextPanelTab = useUIStore((state) => state.closeContextPanelTab);
   const reorderContextPanelTabs = useUIStore((state) => state.reorderContextPanelTabs);
   const pinContextPanelTab = useUIStore((state) => state.pinContextPanelTab);
+  const openNewContextBrowserTab = useUIStore((state) => state.openNewContextBrowserTab);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -70,6 +71,10 @@ export const ContextZonePanes: React.FC<ContextZonePanesProps> = ({
               isFocused={focused}
               inline={isInlineTab(leafActiveTab)}
               zoneActions={focused ? zoneActions : undefined}
+              onNewTab={leafActiveTab ? () => {
+                setActiveContextPanelTab(directoryKey, leafActiveTab.id);
+                openNewContextBrowserTab(directoryKey);
+              } : undefined}
               onClosePane={() => onClosePane(group.id)}
               closePaneLabel={closePaneLabel}
               onSelect={(tabID) => {

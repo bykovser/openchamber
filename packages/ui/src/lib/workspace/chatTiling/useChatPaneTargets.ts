@@ -11,7 +11,6 @@ type ChatPaneTargetsOptions = {
   tileIds: readonly string[];
   sessionsById: ReadonlyMap<string, Session>;
   showDraft: boolean;
-  onFocus: () => void;
 };
 
 export const useChatPaneTargets = ({
@@ -19,13 +18,11 @@ export const useChatPaneTargets = ({
   tileIds,
   sessionsById,
   showDraft,
-  onFocus,
 }: ChatPaneTargetsOptions): React.RefObject<HTMLDivElement | null> => {
   const leafRef = React.useRef<HTMLDivElement | null>(null);
-  const focusRef = React.useRef(onFocus);
-  focusRef.current = onFocus;
   const closeNewSessionDraft = useSessionUIStore((state) => state.closeNewSessionDraft);
   const openNewSessionDraft = useSessionUIStore((state) => state.openNewSessionDraft);
+  const setCurrentSession = useSessionUIStore((state) => state.setCurrentSession);
 
   const closeActiveTab = React.useCallback(() => {
     if (showDraft) {
@@ -38,10 +35,13 @@ export const useChatPaneTargets = ({
   React.useEffect(() => registerCloseTabTarget(closeActiveTab, leafRef), [closeActiveTab]);
 
   React.useEffect(() => registerNewTabTarget(() => {
-    focusRef.current();
     const current = activeTileId ? sessionsById.get(activeTileId) : undefined;
-    openNewSessionDraft(current ? { directoryOverride: resolveGlobalSessionDirectory(current) } : undefined);
-  }, leafRef), [activeTileId, openNewSessionDraft, sessionsById]);
+    const directory = current ? resolveGlobalSessionDirectory(current) : null;
+    void (async () => {
+      if (current) await setCurrentSession(current.id, directory);
+      openNewSessionDraft(directory ? { directoryOverride: directory } : undefined);
+    })();
+  }, leafRef), [activeTileId, openNewSessionDraft, sessionsById, setCurrentSession]);
 
   return leafRef;
 };
