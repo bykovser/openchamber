@@ -25,8 +25,6 @@ type ChatPaneLeafProps = {
   onReorder: (tabId: string, overTabId: string) => void;
 };
 
-// One chat pane: its own tab strip and one pinned ChatView per tab, so every
-// pane keeps its own scroll and session. The single-pane layout never uses it.
 export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
   group,
   sessionsById,
@@ -70,7 +68,6 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
   const focusRef = React.useRef(onFocus);
   focusRef.current = onFocus;
   React.useEffect(() => {
-    // Every pane answers for its own area: the pointer decides, not the focus.
     return registerCloseTabTarget(closeActiveTab, leafRef);
   }, [closeActiveTab]);
   React.useEffect(() => {
@@ -92,8 +89,6 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
       data-region-focused={isFocused ? 'true' : undefined}
       role="group"
       className="relative h-full min-h-0 p-1"
-      // Focusing a pane switches the current session, which would close the
-      // open new-session draft, so the draft keeps the focus until it is done.
       onPointerDownCapture={draftOpen ? undefined : onFocus}
     >
       <div

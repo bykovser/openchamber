@@ -42,7 +42,6 @@ const toDropTarget = (data: DropData) => {
 };
 
 export type PaneDragProviderProps = {
-  /** CSS selector for the pane host; its leaves expose `data-context-group-body`. */
   hostSelector: string;
   modeOfTile: (tileId: string) => ContextPanelMode | null;
   canSplit: (tileId: string) => boolean;
@@ -52,8 +51,6 @@ export type PaneDragProviderProps = {
   children: React.ReactNode;
 };
 
-// Shared by workspace zones and chat panes: the same tree, the same pointer
-// drop targeting, different stores behind the callbacks.
 export const PaneDragProvider: React.FC<PaneDragProviderProps> = ({
   hostSelector,
   modeOfTile,
@@ -88,9 +85,6 @@ export const PaneDragProvider: React.FC<PaneDragProviderProps> = ({
     setDropTarget(null);
   }, [setDropTarget]);
 
-  // Track the real pointer while a tile is being dragged. dnd-kit's `delta`
-  // also carries scroll adjustments from scrollable ancestors, so deriving the
-  // pointer from it lands thousands of pixels away once the chat scrolls.
   React.useEffect(() => {
     if (activeTileId === null) return;
     const track = (event: PointerEvent) => {

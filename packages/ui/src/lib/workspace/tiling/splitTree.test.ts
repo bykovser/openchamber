@@ -287,8 +287,6 @@ describe("split tree", () => {
     return node
   }
 
-  // Root split with two NESTED-split children: left [group-1|group-4] stays
-  // untouched by ops on group-2/group-3; right [group-2|group-3] is the one ops mutate.
   const nestedFourRegion = (): { layout: PanelLayout; untouchedSplit: SplitNode; changedSplit: SplitNode } => {
     const l1 = splitLeaf(createSingleGroup(["a", "b", "c", "d"], "a"), "group-1", "b", "right")
     const l2 = splitLeaf(l1, "group-2", "c", "bottom")

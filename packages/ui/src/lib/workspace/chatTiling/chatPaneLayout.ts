@@ -29,9 +29,6 @@ const focusTile = (layout: PanelLayout, tileId: string): PanelLayout => {
   return groupId ? setFocusedGroup(activated, groupId) : activated;
 };
 
-// `null` means "one chat pane": the current single ChatView + header strip.
-// Anything that collapses back to a single group also normalizes to null, so
-// the untouched layout really is the ordinary app.
 export const normalizeChatPaneLayout = (layout: PanelLayout | null): PanelLayout | null =>
   layout && layout.root.kind === 'split' ? layout : null;
 

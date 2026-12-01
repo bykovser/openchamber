@@ -1,8 +1,6 @@
 ﻿export const CURRENT_LAYOUT_VERSION = 1
 
 const MAX_LEAF_GROUPS = 16
-// Root plus three nested splits: a balanced tree can reach 16 groups and a
-// deeper chain cannot create a pane smaller than the layout can explain.
 const MAX_SPLIT_DEPTH = 4
 
 export type TabGroupLeaf = { kind: "group"; id: string; tileIds: string[]; activeTileId: string }

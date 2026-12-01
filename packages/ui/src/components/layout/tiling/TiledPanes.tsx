@@ -13,10 +13,6 @@ type TiledPanesProps = {
   renderLeaf: (group: TabGroupLeaf) => React.ReactNode;
 };
 
-// Shared allotment renderer for every pane host (workspace zones, chat area).
-// Allotment reads `vertical` and `defaultSizes` only when it mounts, so a pane
-// that changes shape must remount. Keying by direction and child ids does that
-// for a split/collapse without remounting on every sash drag.
 export const TiledPanes: React.FC<TiledPanesProps> = ({ layout, onResize, renderLeaf }) => {
   const renderNode = React.useCallback((node: SplitNode, path: number[]): React.ReactNode => {
     if (node.kind === 'group') return renderLeaf(node);

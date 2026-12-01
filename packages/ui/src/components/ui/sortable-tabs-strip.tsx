@@ -707,7 +707,6 @@ export const SortableTabsStrip: React.FC<SortableTabsStripProps> = ({
             <Wrapper
               key={item.id}
               id={item.id}
-              // Shared strips dock by pointer, so they must not also pan on touch.
               className={isShared ? cn(wrapperClassName, 'touch-none') : wrapperClassName}
               data={isShared ? { type: 'tab', groupId, tileId: item.id, index } : undefined}
             >

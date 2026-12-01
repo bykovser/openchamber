@@ -1,7 +1,5 @@
 ﻿import type { SplitAnchor } from "./splitTree"
 
-// Normalized drop target derived from a dnd-kit `over` (its data.current). Kept
-// dnd-kit-free so the drop-decision mapper is pure and unit-testable.
 export type TileDropTarget =
   | { kind: "anchor"; groupId: string; anchor: SplitAnchor }
   | { kind: "strip"; groupId: string }
@@ -19,10 +17,6 @@ export type ResolveTileDropInput = {
   over: TileDropTarget | null
 }
 
-// Maps where a header-drag ended to which split-tree op should run. Place-on-drop
-// only: never called mid-drag, so no live tree mutation (avoids the oscillation
-// scar). splitLeaf itself guards single-tile-source no-ops, so a same-group
-// anchor drop is safe to return as a split.
 export const resolveTileDrop = ({ activeTileId, activeGroupId, over }: ResolveTileDropInput): TileDropResult => {
   if (!over) return null
   switch (over.kind) {

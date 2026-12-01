@@ -11,8 +11,6 @@ import type { UIStoreSlice } from './types';
 
 const chatTabIds = (): string[] => useSessionTabsStore.getState().tabIds;
 
-// Chat panes reuse the workspace tiling model. The tree lives here, next to the
-// other panel layouts; `null` is the ordinary single-chat layout.
 export const createChatPaneActions: UIStoreSlice<
   | 'setChatPaneLayout'
   | 'splitChatPane'

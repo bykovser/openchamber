@@ -2,9 +2,6 @@
 import type { ContextPanelMode } from '@/lib/surfaces/modes';
 import type { SplitAnchor } from './splitTree';
 
-// A live prediction of where a dragged tile lands, computed from the pointer
-// rather than dnd-kit collision. Two overlapping droppables per pane made the
-// highlight flip several times a second, so the pointer decides once per move.
 export type TileDropTarget = { groupId: string; target: SplitAnchor | 'center' };
 
 export type TileDragState = {

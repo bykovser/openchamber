@@ -178,8 +178,6 @@ const siblingOf = (node: SplitNode, groupId: string): SplitNode | null => {
   return null;
 };
 
-// Closing one pane of a tiled zone hands its tabs to the nearest sibling and
-// drops the empty group: the X on a pane must not close the whole side panel.
 export const closeZoneGroup = (
   panel: ZonedPanelShape,
   placement: ContextZonePlacement,

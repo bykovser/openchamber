@@ -17,9 +17,6 @@ type SessionDockState = {
   cancel: () => void;
 };
 
-// A session tab or sidebar row dragged out of its strip: the destination is the
-// chat pane host, not a sortable list, so dnd-kit cannot see it. This layer only
-// answers "where would it land" and applies the pane action on release.
 export const useSessionDockStore = create<SessionDockState>((set, get) => ({
   session: null,
   target: null,
@@ -66,13 +63,9 @@ export const dockTargetAt = (point: Pointer): SessionDockTarget | null => {
   return null;
 };
 
-// Applies a dropped row/tab: make sure the session is a chat tab, then open it
-// in the target pane or split that pane.
 export const applySessionDockDrop = (session: SessionDockSession, target: SessionDockTarget): void => {
   const tabs = useSessionTabsStore.getState();
   if (!tabs.tabIds.includes(session.id)) {
-    // Pin first: a plain ensureTab would replace the current preview tab and
-    // could empty the very pane the session is being dropped into.
     tabs.pinTab(session.id);
     useSessionTabsStore.getState().ensureTab(session.id);
   }

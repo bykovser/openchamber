@@ -9,9 +9,6 @@ import { GLOBAL_SESSION_TAB_SCOPE, useSessionTabsStore } from '@/stores/useSessi
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useUIStore } from '@/stores/useUIStore';
 
-// Keeps the session tab scope pointed at the workspace the user is in and makes
-// sure the current session owns a tab. The unscoped strip used to do this on
-// its own, but the tiled chat area hides that strip, so it has to run there too.
 export const useSessionTabScope = (enabled: boolean): void => {
   const enterScope = useSessionTabsStore((state) => state.enterScope);
   const ensureTab = useSessionTabsStore((state) => state.ensureTab);

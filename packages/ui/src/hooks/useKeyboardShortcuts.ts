@@ -219,7 +219,6 @@ export const useKeyboardShortcuts = () => {
     },
     new_chat: () => {
       useUIStore.getState().setSessionSwitcherOpen(false);
-      // A context panel under the pointer owns the shortcut: new browser tab there.
       if (openTabInActiveArea()) return;
       openNewSessionDraft(currentSessionId && currentDirectory
         ? { directoryOverride: currentDirectory }

@@ -425,8 +425,6 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
     () => resolveZoneLayout(panelState, placement, zone),
     [panelState, placement, zone],
   );
-  // Tiling renders panes for both shapes: a split and the single group it
-  // collapses to, so every pane owns its own X instead of the zone-wide one.
   const isTiled = contextPanelTilingEnabled && Boolean(zoneLayout);
   const layoutActiveTabId = contextPanelTilingEnabled && zoneLayout ? focusedGroupLeaf(zoneLayout)?.activeTileId ?? null : null;
   const storedActiveTab = panelState
@@ -449,7 +447,6 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const manualSize = useUIStore((state) => state.contextZoneSizes[zone]);
   // One width per side zone, whatever tab is active. The file tree used to size
   // the whole panel and switching tabs kept resizing it; now only the tree
-  // column inside the panel follows its own width.
   const desiredSize = isVertical
     ? clampHeight(manualSize ?? CONTEXT_PANEL_DEFAULT_HEIGHT, Number.POSITIVE_INFINITY)
     : clampWidth(manualSize ?? CONTEXT_ZONE_DEFAULT_WIDTH, Number.POSITIVE_INFINITY);

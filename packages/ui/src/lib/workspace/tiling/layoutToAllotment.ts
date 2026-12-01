@@ -1,17 +1,5 @@
 ﻿import type { SplitNode } from './splitTree';
 
-/**
- * Pure mappers between a {@link SplitBranch}'s normalized `sizes` (fractions that
- * sum to 1) and the number arrays `allotment` speaks.
- *
- * - `branchToDefaultSizes` feeds `<Allotment defaultSizes>` (allotment treats the
- *   array as relative proportions, so passing the stored fractions is enough).
- * - `allotmentSizesToFractions` takes the pixel array from `onDragEnd` back to
- *   normalized fractions for persistence.
- * - `applyBranchSizes` addresses a branch by a path of child indices and returns a
- *   new tree with that branch's `sizes` replaced, preserving every other node by
- *   reference (referential-equality discipline).
- */
 
 const equalFractions = (count: number): number[] =>
   count > 0 ? Array.from({ length: count }, () => 1 / count) : [];

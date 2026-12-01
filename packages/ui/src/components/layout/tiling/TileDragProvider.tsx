@@ -13,7 +13,6 @@ type TileDragProviderProps = {
   children: React.ReactNode;
 };
 
-// Workspace-zone binding of the shared pane drag layer.
 export const TileDragProvider: React.FC<TileDragProviderProps> = ({ directoryKey, zone, tabsById, children }) => {
   const splitContextZoneTab = useUIStore((state) => state.splitContextZoneTab);
   const moveContextZoneTab = useUIStore((state) => state.moveContextZoneTab);

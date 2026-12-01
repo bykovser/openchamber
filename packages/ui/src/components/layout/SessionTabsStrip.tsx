@@ -267,20 +267,15 @@ export const SessionTabsStrip: React.FC<{
   onMenuOpenChangeComplete?: (open: boolean) => void;
   suppressActiveTabControls?: boolean;
   menuReturnsFocus?: () => boolean;
-  /** Pane scope: the strip shows only these tabs and stops owning the global tab scope. */
   tabIdsOverride?: readonly string[];
   activeSessionIdOverride?: string;
   onSelectSession?: (sessionId: string) => void;
   onCloseSession?: (sessionId: string) => void;
   onReorderTabs?: (activeId: string, overId: string) => void;
-  /** Pane group id: makes the strip share the enclosing PaneDragProvider dnd context. */
   groupIdOverride?: string;
   showNewSessionButton?: boolean;
-  /** A lone tab takes the whole strip instead of a fixed 176px chip. */
   singleTabStretch?: boolean;
-  /** Pane tabs keep the project icon and close button at the trailing edge. */
   controlsAtEnd?: boolean;
-  /** Scoped strip: show the new-session draft chip (the focused pane only). */
   showDraftTab?: boolean;
   children: React.ReactNode;
 }> = ({
@@ -497,8 +492,6 @@ export const SessionTabsStrip: React.FC<{
               ))}
             </SortableContext>
           );
-          // A pane strip lives inside PaneDragProvider's DndContext: its own
-          // context would swallow a tab before the pointer drop logic sees it.
           if (scoped) return sortable;
           return (
             <DndContext

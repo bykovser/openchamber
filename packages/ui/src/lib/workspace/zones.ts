@@ -99,8 +99,6 @@ export const showsFileTreeOnly = (panel: ZonedPanel<SizedTab>, tab: SizedTab, si
   return !editorShown;
 };
 
-// A side zone keeps one width whatever tab is active; the tree column inside
-// the file tab resizes on its own and no longer drives the whole panel.
 export const sideZoneWidth = (
   _panel: ZonedPanel<SizedTab>,
   _tab: SizedTab,

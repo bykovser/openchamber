@@ -73,10 +73,6 @@ const CenterTarget: React.FC<{ active: boolean }> = ({ active }) => {
   );
 };
 
-// Edge targets peel the dragged tile into a new split beside the pane; the
-// center target merges it in as another tab. Which one is live comes from the
-// pointer, computed once in TileDragProvider, so nothing here competes for
-// hover and the highlight cannot oscillate.
 export const SplitAnchors: React.FC<{ active: SplitAnchor | 'center' | null }> = ({ active }) => {
   const { t, direction } = useI18n();
   const isRtl = direction === 'rtl';
@@ -90,8 +86,6 @@ export const SplitAnchors: React.FC<{ active: SplitAnchor | 'center' | null }> =
   return (
     <div className="pointer-events-none absolute inset-0 z-30" aria-hidden={active === null}>
       {ANCHOR_CONFIG.map(({ anchor, zoneClassName }) => {
-        // The zones sit on logical start/end edges, but the label and arrow must
-        // name the side the user actually sees, which flips under RTL.
         const visual = isRtl && (anchor === 'left' || anchor === 'right')
           ? (anchor === 'left' ? 'right' : 'left')
           : anchor;

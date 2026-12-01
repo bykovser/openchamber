@@ -324,8 +324,6 @@ describe('useWorkStatusVisibility', () => {
   test('measures Files showing only its tree at the shared zone width', () => {
     panelByDirectory['/repo'] = { isOpen: true, tabs: [{ id: 'tab-1', mode: 'file', targetPath: null }], activeTabId: 'tab-1' };
 
-    // The tree no longer narrows the panel, so the card needs the same room it
-    // needs for any other tab: the tree width alone is not enough.
     const tight = renderVisibility({ isMobile: false, isVSCode: false }, REQUIRED + TREE_WIDTH);
     expect(tight.result.visible).toBe(false);
     tight.teardown();

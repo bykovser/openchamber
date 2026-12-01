@@ -94,12 +94,10 @@ describe('close tab target', () => {
       window.dispatchEvent(move);
     };
 
-    // The pointer sits over the chat: the shortcut belongs to the chat.
     under(chat);
     expect(openTabInActiveArea()).toBe(false);
     closeTab();
 
-    // Moved over the panel: the panel owns both shortcuts now.
     under(element(zone));
     expect(openTabInActiveArea()).toBe(true);
     closeTab();

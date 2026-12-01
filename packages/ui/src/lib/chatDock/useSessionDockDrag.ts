@@ -11,16 +11,12 @@ type PendingDrag = {
   pointerId: number;
   pointerType: string;
   started: boolean;
-  /** This row armed the shared dock store, so only this row may cancel it. */
   begun: boolean;
   timer: number | null;
 };
 
 type PointerHandlers = { move: (event: PointerEvent) => void; up: (event: PointerEvent) => void; cancel: () => void; key: (event: KeyboardEvent) => void };
 
-// Passive pointer tracking on top of the existing dnd-kit strips: a drag that
-// stays inside the strip keeps reordering, one that leaves it docks into a chat
-// pane. Nothing is preventDefault'ed, so clicks and native scrolling stay as is.
 export const useSessionDockDrag = (
   session: SessionDockSession,
   options?: { enabled?: boolean },
@@ -47,7 +43,6 @@ export const useSessionDockDrag = (
     const state = pending.current;
     if (state?.timer) window.clearTimeout(state.timer);
     pending.current = null;
-    // Unmounting an unrelated row must not kill somebody else's drag.
     if (state?.begun && useSessionDockStore.getState().session) useSessionDockStore.getState().cancel();
   }, []);
 
@@ -58,7 +53,6 @@ export const useSessionDockDrag = (
       const distance = Math.hypot(event.clientX - state.startX, event.clientY - state.startY);
       if (!state.started) {
         if (distance < DRAG_THRESHOLD_PX) return;
-        // A finger that moves before the hold is scrolling the list, not docking.
         if (state.pointerType === 'touch') {
           detach();
           return;
@@ -83,8 +77,6 @@ export const useSessionDockDrag = (
       applySessionDockDrop(session, target);
     };
 
-    // A pointerup that lands inside a frame or a native menu never reaches us;
-    // blur and Escape keep the armed overlay from sticking to the page.
     const cancel = () => detach();
     const key = (event: KeyboardEvent) => {
       if (event.key === 'Escape') detach();
@@ -101,7 +93,6 @@ export const useSessionDockDrag = (
   const onPointerDown = React.useCallback((event: React.PointerEvent) => {
     if (!enabledRef.current) return;
     if (event.button !== 0) return;
-    // Row action buttons and links keep their own gestures.
     if ((event.target as HTMLElement | null)?.closest('button, a, input, textarea, select')) return;
     if (pending.current) detach();
     pending.current = {
@@ -114,7 +105,6 @@ export const useSessionDockDrag = (
       timer: null,
     };
     attach();
-    // Touch: the dock only arms after a hold, so a swipe keeps scrolling.
     if (event.pointerType === 'touch') {
       const state = pending.current;
       state.timer = window.setTimeout(() => {

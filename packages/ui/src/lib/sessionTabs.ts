@@ -46,7 +46,6 @@ export const closeSessionTabAndActivateNeighbour = (sessionId: string, paneOrder
     const sessionsById = new Map(
       useGlobalSessionsStore.getState().activeSessions.map((session) => [session.id, session] as const),
     );
-    // A pane keeps its own tab order, so the neighbour should come from there.
     const order = paneOrder?.includes(sessionId) ? paneOrder : tabIds;
     const renderable = order.filter((id) => sessionsById.has(id));
     const index = renderable.indexOf(sessionId);

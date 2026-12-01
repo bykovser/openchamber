@@ -88,8 +88,6 @@ const ChatPanes: React.FC<{ layout: PanelLayout; active: boolean }> = ({ layout,
   );
 };
 
-// Chooses between the ordinary single chat and the tiled host. `null` layout is
-// the untouched app: one ChatView, the header strip, no extra strips.
 export const ChatArea: React.FC<{ active: boolean }> = ({ active }) => {
   const stored = useUIStore((state) => state.chatPaneLayout);
   const setChatPaneLayout = useUIStore((state) => state.setChatPaneLayout);
@@ -98,13 +96,11 @@ export const ChatArea: React.FC<{ active: boolean }> = ({ active }) => {
   const currentSessionId = useSessionUIStore((state) => state.currentSessionId);
   const dockDragging = useSessionDockStore((state) => state.session !== null);
 
-  // Panes are made of tabs; without tabs a saved split has no strip to work with.
   const layout = React.useMemo(
     () => (sessionTabsEnabled ? resolveChatPaneLayout(stored, tabIds, currentSessionId) : null),
     [currentSessionId, sessionTabsEnabled, stored, tabIds],
   );
 
-  // Split hides the header strip that normally owns scope and tab bookkeeping.
   useSessionTabScope(layout !== null);
 
   React.useEffect(() => {

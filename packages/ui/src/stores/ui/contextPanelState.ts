@@ -138,9 +138,6 @@ export const upsertContextPanelTab = (
 const mostRecentlyTouched = (tabs: readonly ContextPanelTab[]): ContextPanelTab | null =>
   tabs.length > 0 ? tabs.reduce((best, tab) => (tab.touchedAt >= best.touchedAt ? tab : best)) : null;
 
-// Tiled panes keep the zone alive as long as one tab is left in it, so closing
-// the active tab picks a neighbour instead of collapsing the whole side panel:
-// its own pane first, then the same surface, then anything the zone still has.
 const nextZoneTabAfterClose = (
   remainingTabs: readonly ContextPanelTab[],
   placement: ContextZonePlacement,

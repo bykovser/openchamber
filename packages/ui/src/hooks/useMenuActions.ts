@@ -191,7 +191,6 @@ export const useMenuActions = (
 
         case 'new-session':
                 setSessionSwitcherOpen(false);
-          // A context panel under the pointer opens another browser tab there.
           if (openTabInActiveArea()) break;
           {
             const sessionState = useSessionUIStore.getState();

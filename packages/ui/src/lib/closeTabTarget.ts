@@ -58,8 +58,6 @@ const depthOf = (element: Element): number => {
   return depth;
 };
 
-// The area under the pointer wins over the one clicked last: the shortcut belongs
-// to what the user is looking at, not to the last thing they clicked.
 const targetUnderCursor = (pick: (target: Target) => boolean): Target | undefined => {
   const node = nodeAtCursor();
   if (!node) return undefined;
@@ -69,7 +67,6 @@ const targetUnderCursor = (pick: (target: Target) => boolean): Target | undefine
     if (!pick(target)) continue;
     const area = target.area.current;
     const place = area ? placeOf(area) : null;
-    // A whole-page target is a fallback, not an area the pointer can be in.
     if (!place || place === document.body || !place.contains(node)) continue;
     const depth = depthOf(place);
     if (depth > bestDepth) {
@@ -96,8 +93,6 @@ const handleCloseTab = (): void => {
     underCursor.close?.();
     return;
   }
-  // The pointer is over an area that owns no tab to close (for example a file
-  // panel with its editor open): do not reach for a tab in another area.
   if (targetUnderCursor(() => true)) return;
   latestFor((entry) => Boolean(entry.close))?.close?.();
 };
@@ -129,15 +124,12 @@ export const registerCloseTabTarget = (
   priority = 0,
 ): (() => void) => register({ close, area }, priority);
 
-// An area can also own the new-tab shortcut: a context panel opens a browser
-// tab, a chat pane opens a session draft inside itself.
 export const registerNewTabTarget = (
   open: () => void,
   area: { current: Element | null },
   priority = 0,
 ): (() => void) => register({ open, area }, priority);
 
-/** True when the pointer currently sits inside an area that owns the shortcut. */
 export const openTabInActiveArea = (): boolean => {
   const target = targetUnderCursor((entry) => Boolean(entry.open));
   if (!target?.open) return false;
