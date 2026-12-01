@@ -130,8 +130,6 @@ export const ZoneLeaf: React.FC<ZoneLeafProps> = ({
           {inline && activeTab
             ? renderInline(activeTab, headerSlot)
             : <div ref={registerBody} className="absolute inset-0" />}
-          {/* Anchors live inside the body: over the header they fought the tab
-              strip for hover and the drop highlight flickered. */}
           {showSplitAnchors ? <SplitAnchors active={dropHere} /> : null}
         </div>
       </div>

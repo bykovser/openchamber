@@ -20,18 +20,18 @@ export type ZoneLayouts = Partial<Record<ContextZone, PanelLayout>>;
 
 type ZoneTab = { id: string; mode: ContextPanelMode; touchedAt: number };
 
-type ZoneViewShape = {
+type ZoneViewState = {
   isOpen: boolean;
   expanded: boolean;
   activeTabId: string | null;
 };
 
-export type ZonedPanelShape = {
+export type PanelWithLayouts = {
   isOpen: boolean;
   expanded: boolean;
   activeTabId: string | null;
   tabs: readonly ZoneTab[];
-  zones: { left: ZoneViewShape; bottom: ZoneViewShape };
+  zones: { left: ZoneViewState; bottom: ZoneViewState };
   layouts?: ZoneLayouts;
 };
 
@@ -67,7 +67,7 @@ const activeTabIdInLayout = (layout: PanelLayout | null, fallback: string | null
 export const focusTileInLayout = focusTile;
 
 export const resolveZoneLayout = (
-  panel: ZonedPanelShape | undefined,
+  panel: PanelWithLayouts | undefined,
   placement: ContextZonePlacement,
   zone: ContextZone,
 ): PanelLayout | null => {
@@ -84,7 +84,7 @@ export const resolveZoneLayout = (
   return focusTile(layout, active);
 };
 
-export const withZoneLayout = <P extends ZonedPanelShape>(
+export const withZoneLayout = <P extends PanelWithLayouts>(
   panel: P,
   zone: ContextZone,
   layout: PanelLayout | null,
@@ -101,7 +101,7 @@ export const withZoneLayout = <P extends ZonedPanelShape>(
   });
 };
 
-export const syncZoneLayouts = <P extends ZonedPanelShape>(
+export const syncZoneLayouts = <P extends PanelWithLayouts>(
   panel: P,
   placement: ContextZonePlacement,
 ): P => {
@@ -127,7 +127,7 @@ export const syncZoneLayouts = <P extends ZonedPanelShape>(
 };
 
 export const splitZoneLayout = (
-  panel: ZonedPanelShape,
+  panel: PanelWithLayouts,
   placement: ContextZonePlacement,
   zone: ContextZone,
   groupId: string,
@@ -140,7 +140,7 @@ export const splitZoneLayout = (
 };
 
 export const moveZoneLayout = (
-  panel: ZonedPanelShape,
+  panel: PanelWithLayouts,
   placement: ContextZonePlacement,
   zone: ContextZone,
   tabId: string,
@@ -153,7 +153,7 @@ export const moveZoneLayout = (
 };
 
 export const reorderZoneLayout = (
-  panel: ZonedPanelShape,
+  panel: PanelWithLayouts,
   placement: ContextZonePlacement,
   zone: ContextZone,
   activeTabId: string,
@@ -179,7 +179,7 @@ const siblingOf = (node: SplitNode, groupId: string): SplitNode | null => {
 };
 
 export const closeZoneGroup = (
-  panel: ZonedPanelShape,
+  panel: PanelWithLayouts,
   placement: ContextZonePlacement,
   zone: ContextZone,
   groupId: string,
@@ -201,7 +201,7 @@ export const closeZoneGroup = (
 };
 
 export const removeTabFromZoneLayout = (
-  panel: ZonedPanelShape,
+  panel: PanelWithLayouts,
   placement: ContextZonePlacement,
   zone: ContextZone,
   tabId: string,

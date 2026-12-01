@@ -314,8 +314,6 @@ export const SessionTabsStrip: React.FC<{
   const draftOpen = useSessionUIStore((state) => state.newSessionDraft.open);
   const workDraftId = useSessionUIStore((state) => state.newSessionDraft.workDraftId ?? null);
 
-  // Scope and current-session bookkeeping used to live here only; the tiled chat
-  // area hides this strip and runs the same hook next to its panes.
   useSessionTabScope(!scoped);
 
   const sessionsById = React.useMemo(() => {

@@ -445,8 +445,6 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const isTreeOnly = !isVertical && activeTab?.mode === 'file' && !showsEditor;
   const isExpanded = Boolean(isOpen && zoneView.expanded && !isTreeOnly && !variant);
   const manualSize = useUIStore((state) => state.contextZoneSizes[zone]);
-  // One width per side zone, whatever tab is active. The file tree used to size
-  // the whole panel and switching tabs kept resizing it; now only the tree
   const desiredSize = isVertical
     ? clampHeight(manualSize ?? CONTEXT_PANEL_DEFAULT_HEIGHT, Number.POSITIVE_INFINITY)
     : clampWidth(manualSize ?? CONTEXT_ZONE_DEFAULT_WIDTH, Number.POSITIVE_INFINITY);
@@ -709,8 +707,6 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
 
   const { label: closeButtonLabel, onClose: handleClose } = useContextZoneCloseAction(directoryKey, zone, panelState, placement, getModeLabel, tabT);
 
-  // A tiled pane closes itself: with a neighbour its tabs move over, alone it
-  // takes the whole zone down, exactly like the zone X used to.
   const handleClosePane = React.useCallback((groupId: string) => {
     if (!directoryKey || !zoneLayout) {
       handleClose();
@@ -823,8 +819,6 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
     return registerCloseTabTarget(() => closeContextPanelTab(directoryKey, shortcutClosableTabId), panelRef);
   }, [closeContextPanelTab, directoryKey, shortcutClosableTabId]);
 
-  // With the pointer in this panel, the new-tab shortcut opens another browser
-  // tab here instead of a chat session.
   React.useEffect(() => {
     if (!directoryKey || !isOpen) return;
     return registerNewTabTarget(() => openNewContextBrowserTab(directoryKey), panelRef);
@@ -1021,8 +1015,6 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
         );
       }) : null}
       <ContextZoneWindowButtons expandable={!isTreeOnly && !variant} expanded={isExpanded} onToggleExpanded={handleToggleExpanded} />
-      {/* Tiled panes carry their own X, so the strip never shows a zone-wide one:
-          a single-pane tile layout would otherwise hide the close behind it. */}
       {contextPanelTilingEnabled && zoneLayout ? null : (
         <Tooltip>
         <TooltipTrigger asChild>

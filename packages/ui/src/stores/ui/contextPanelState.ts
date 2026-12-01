@@ -392,15 +392,16 @@ export const sanitizeContextPanelByDirectory = (
       legacySizes.push({ sizes, touchedAt });
     }
 
-    next[directory] = {
+    const nextPanel: ContextPanelDirectoryState = {
       isOpen: candidate.isOpen === true,
       expanded: candidate.expanded === true,
       tabs: clampedTabs,
       activeTabId: resolvedTabId,
       zones,
-      ...(Object.keys(layouts).length > 0 ? { layouts } : {}),
       touchedAt,
     };
+    if (Object.keys(layouts).length > 0) nextPanel.layouts = layouts;
+    next[directory] = nextPanel;
   }
 
   return next;

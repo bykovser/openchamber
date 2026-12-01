@@ -2,12 +2,12 @@ import { describe, expect, test } from 'bun:test';
 
 import { CLOSED_ZONE_VIEW } from '../zones';
 import { focusedGroupLeaf, splitLeaf } from './splitTree';
-import { resolveZoneLayout, splitZoneLayout, syncZoneLayouts, withZoneLayout, type ZonedPanelShape } from './zoneLayouts';
+import { resolveZoneLayout, splitZoneLayout, syncZoneLayouts, withZoneLayout, type PanelWithLayouts } from './zoneLayouts';
 import type { ContextPanelMode } from '@/lib/surfaces/modes';
 
 const tab = (id: string, mode: ContextPanelMode) => ({ id, mode, touchedAt: 0 });
 
-const panel = (): ZonedPanelShape => ({
+const panel = (): PanelWithLayouts => ({
   isOpen: true,
   expanded: false,
   activeTabId: 'notes',
@@ -41,7 +41,7 @@ describe('zone layouts', () => {
       'right',
     );
     const withLayout = withZoneLayout(base, 'right', layout, { open: true });
-    const withoutBrowser: ZonedPanelShape = {
+    const withoutBrowser: PanelWithLayouts = {
       ...withLayout,
       tabs: withLayout.tabs.filter((entry) => entry.id !== 'browser'),
       activeTabId: 'notes',
@@ -59,7 +59,7 @@ describe('zone layouts', () => {
       'right',
     );
     const withLayout = withZoneLayout(base, 'right', layout, { open: true });
-    const added: ZonedPanelShape = {
+    const added: PanelWithLayouts = {
       ...withLayout,
       tabs: [...withLayout.tabs, tab('context', 'context')],
     };

@@ -16,10 +16,10 @@ type TiledPanesProps = {
 export const TiledPanes: React.FC<TiledPanesProps> = ({ layout, onResize, renderLeaf }) => {
   const renderNode = React.useCallback((node: SplitNode, path: number[]): React.ReactNode => {
     if (node.kind === 'group') return renderLeaf(node);
-    const shape = node.children.map((child) => (child.kind === 'group' ? child.id : 'split')).join('.');
+    const branchIds = node.children.map((child) => (child.kind === 'group' ? child.id : 'split')).join('.');
     return (
       <Allotment
-        key={`split-${path.join('-') || 'root'}-${node.direction}-${shape}`}
+        key={`split-${path.join('-') || 'root'}-${node.direction}-${branchIds}`}
         vertical={node.direction === 'vertical'}
         defaultSizes={branchToDefaultSizes(node.sizes)}
         onDragEnd={(sizes) => onResize(path, sizes)}
