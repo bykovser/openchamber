@@ -9,10 +9,10 @@ import type { SplitAnchor } from './splitTree';
 type AnchorConfig = { anchor: SplitAnchor; zoneClassName: string; icon: IconName };
 
 const ANCHOR_CONFIG: readonly AnchorConfig[] = [
-  { anchor: 'left', zoneClassName: 'inset-y-0 start-0 w-[28%]', icon: 'arrow-left' },
-  { anchor: 'right', zoneClassName: 'inset-y-0 end-0 w-[28%]', icon: 'arrow-right' },
-  { anchor: 'top', zoneClassName: 'inset-x-0 top-0 h-[28%]', icon: 'arrow-up' },
-  { anchor: 'bottom', zoneClassName: 'inset-x-0 bottom-0 h-[28%]', icon: 'arrow-down' },
+  { anchor: 'left', zoneClassName: 'inset-y-0 start-0 w-[33.4%]', icon: 'arrow-left' },
+  { anchor: 'right', zoneClassName: 'inset-y-0 end-0 w-[33.4%]', icon: 'arrow-right' },
+  { anchor: 'top', zoneClassName: 'inset-x-0 top-0 h-[33.4%]', icon: 'arrow-up' },
+  { anchor: 'bottom', zoneClassName: 'inset-x-0 bottom-0 h-[33.4%]', icon: 'arrow-down' },
 ];
 
 const AnchorZone: React.FC<{
@@ -39,12 +39,12 @@ const AnchorZone: React.FC<{
     <Icon
       name={icon}
       className={cn(
-        'h-5 w-5 transition-opacity duration-100',
+        'h-6 w-6 transition-opacity duration-100',
         active ? 'text-[var(--primary-base)] opacity-100' : 'opacity-0',
       )}
     />
     <span className={cn(
-      'max-w-full truncate px-1 text-[10px] text-[var(--primary-base)] transition-opacity duration-100',
+      'max-w-full truncate px-1 text-[11px] text-[var(--primary-base)] transition-opacity duration-100',
       active ? 'opacity-100' : 'opacity-0',
     )}>
       {label}
@@ -61,14 +61,14 @@ const CenterTarget: React.FC<{ active: boolean }> = ({ active }) => {
       data-drop-anchor="center"
       data-drop-active={active ? 'true' : undefined}
       className={cn(
-        'pointer-events-none absolute left-1/2 top-1/2 z-10 flex h-14 w-44 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-1 rounded-lg border border-dashed transition-colors duration-100',
+        'pointer-events-none absolute left-1/2 top-1/2 z-10 flex h-[33.4%] w-[33.4%] min-h-16 min-w-36 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed transition-colors duration-100',
         active
           ? 'border-[var(--primary-base)] bg-[color-mix(in_srgb,var(--interactive-selection)_35%,var(--background))] text-foreground ring-2 ring-[var(--primary-base)]/30'
           : 'border-[var(--border)] bg-[color-mix(in_srgb,var(--background)_82%,transparent)] text-muted-foreground shadow-sm backdrop-blur-[2px]',
       )}
     >
-      <Icon name="add" className="h-4 w-4" />
-      <span className="text-[10px]">{label}</span>
+      <Icon name="add" className="h-5 w-5" />
+      <span className="text-[11px]">{label}</span>
     </div>
   );
 };

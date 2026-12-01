@@ -75,7 +75,6 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
             onReorderTabs={onReorder}
             groupIdOverride={group.id}
             renderMenu={renderMenu}
-            showNewSessionButton={isFocused}
             singleTabStretch
           >
             {null}

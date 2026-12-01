@@ -5,7 +5,10 @@ export type Pointer = { x: number; y: number };
 
 // A pane body acts as five drop targets at most: four edges and the middle.
 // The pointer picks exactly one, so no two targets can fight over a hover.
-export const EDGE_FRACTION = 0.25;
+// A pane body is split into thirds: four edges and the middle. Thirds keep
+// every target comfortably large in a narrow pane — quarters made the edges
+// hard to hit and the centre only a small pill.
+export const EDGE_FRACTION = 1 / 3;
 
 export const targetInBody = (rect: DOMRect, point: Pointer): SplitAnchor | 'center' => {
   const x = (point.x - rect.left) / Math.max(1, rect.width);
