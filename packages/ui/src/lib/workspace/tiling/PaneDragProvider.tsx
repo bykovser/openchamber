@@ -101,6 +101,15 @@ export const PaneDragProvider: React.FC<PaneDragProviderProps> = ({
     return () => window.removeEventListener('pointermove', track);
   }, [activeTileId, hostSelector, setDropTarget]);
 
+  React.useEffect(() => {
+    if (activeTileId === null) return;
+    const root = document.documentElement;
+    root.dataset.tileDragging = 'true';
+    return () => {
+      delete root.dataset.tileDragging;
+    };
+  }, [activeTileId]);
+
   const handleDragStart = React.useCallback((event: DragStartEvent) => {
     const tileId = String(event.active.id);
     pointerRef.current = null;

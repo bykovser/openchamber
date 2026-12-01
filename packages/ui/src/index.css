@@ -2982,6 +2982,13 @@ html.desktop-runtime .markdown-content [data-openchamber-file-link="true"] {
   height: 0;
 }
 
+/* While a pane tab is dragged, tab hover states and tooltips compete with the
+   drop zones for the pointer. dnd-kit tracks the drag on the document, so the
+   tabs can stop taking pointer events until the drag ends. */
+html[data-tile-dragging] [data-sortable-tab-id] {
+  pointer-events: none;
+}
+
 /* Electron can count a clipped tab's no-drag rectangle outside the scroller.
    While the tabs overflow, the viewport is one bounded no-drag region, and
    every gap inside the viewport drags the window again. The gap box is the

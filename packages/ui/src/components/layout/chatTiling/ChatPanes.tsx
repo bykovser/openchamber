@@ -15,6 +15,7 @@ import { ChatPaneLeaf } from './ChatPaneLeaf';
 
 const noMenu = () => null;
 
+
 const SingleChatPane: React.FC<{ active: boolean }> = ({ active }) => {
   const dockActive = useSessionDockStore((state) => state.session !== null);
   const dockAnchor = useSessionDockStore((state) => (state.target?.groupId === 'group-1' ? state.target.anchor : null));
@@ -93,11 +94,21 @@ export const ChatArea: React.FC<{ active: boolean }> = ({ active }) => {
   const setChatPaneLayout = useUIStore((state) => state.setChatPaneLayout);
   const tabIds = useSessionTabsStore((state) => state.tabIds);
   const currentSessionId = useSessionUIStore((state) => state.currentSessionId);
+  const dockDragging = useSessionDockStore((state) => state.session !== null);
 
   const layout = React.useMemo(
     () => resolveChatPaneLayout(stored, tabIds, currentSessionId),
     [currentSessionId, stored, tabIds],
   );
+
+  React.useEffect(() => {
+    if (!dockDragging) return;
+    const root = document.documentElement;
+    root.dataset.tileDragging = 'true';
+    return () => {
+      delete root.dataset.tileDragging;
+    };
+  }, [dockDragging]);
 
   React.useEffect(() => {
     if (layout === stored) return;
