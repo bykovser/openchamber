@@ -58,9 +58,14 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
   );
 
   const leafRef = React.useRef<HTMLDivElement | null>(null);
+  const closeNewSessionDraft = useSessionUIStore((state) => state.closeNewSessionDraft);
   const closeActiveTab = React.useCallback(() => {
+    if (draftOpen) {
+      closeNewSessionDraft();
+      return;
+    }
     if (group.activeTileId) closeSessionTabAndActivateNeighbour(group.activeTileId);
-  }, [group.activeTileId]);
+  }, [closeNewSessionDraft, draftOpen, group.activeTileId]);
   React.useEffect(() => {
     if (!isFocused) return;
     return registerCloseTabTarget(closeActiveTab, leafRef);
@@ -85,7 +90,7 @@ export const ChatPaneLeaf: React.FC<ChatPaneLeafProps> = ({
         <header ref={setStripDropRef} className="flex h-10 shrink-0 items-stretch border-b border-border">
           <SessionTabsStrip
             tabIdsOverride={tabs.map((tab) => tab.id)}
-            activeSessionIdOverride={group.activeTileId}
+            activeSessionIdOverride={draftOpen ? '' : group.activeTileId}
             onSelectSession={onSelect}
             onReorderTabs={onReorder}
             groupIdOverride={group.id}
